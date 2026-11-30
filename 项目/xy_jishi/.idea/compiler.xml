@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile default="true" name="Default" enabled="true" />
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="campus-task" />
+        <module name="campus-market" />
+        <module name="model" />
+        <module name="campus-common" />
+        <module name="campus-auth" />
+        <module name="campus-api" />
+        <module name="gateway" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="campus-api" options="-parameters" />
+      <module name="campus-auth" options="-parameters" />
+      <module name="campus-common" options="-parameters" />
+      <module name="campus-market" options="-parameters" />
+      <module name="campus-platform" options="" />
+      <module name="campus-task" options="-parameters" />
+      <module name="gateway" options="-parameters" />
+      <module name="model" options="-parameters" />
+    </option>
+  </component>
+</project>

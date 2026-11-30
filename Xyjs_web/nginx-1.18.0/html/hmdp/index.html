@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101828">
+  <title>校园集市 · 校园论坛与任务</title>
+  <link rel="icon" type="image/svg+xml" href="./imgs/icons/campus-badge.svg">
+  <link rel="stylesheet" href="./css/task-modern.css?v=20261102-6">
+</head>
+<body>
+  <div class="page-orb orb-a"></div>
+  <div class="page-orb orb-b"></div>
+
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark" aria-label="校园集市">JS</div>
+        <div class="login-brand-copy"><strong>校园集市</strong><span>校园任务板</span></div>
+      </div>
+      <h1>把零碎需求，<br>交给合适的人。</h1>
+      <p class="muted">发布任务、快速领取、追踪进度。登录后进入你的任务工作台。</p>
+      <div class="field-grid">
+        <label class="field">
+          <span>手机号</span>
+          <input id="phoneInput" inputmode="tel" maxlength="11" placeholder="请输入手机号">
+        </label>
+        <label id="codeField" class="field">
+          <span>验证码</span>
+          <div class="inline-field">
+            <input id="codeInput" inputmode="numeric" maxlength="6" placeholder="6 位验证码">
+            <button id="sendCodeBtn" class="ghost-button" type="button">获取验证码</button>
+          </div>
+        </label>
+        <label id="passwordField" class="field hidden">
+          <span>密码</span>
+          <input id="loginPasswordInput" type="password" minlength="6" placeholder="请输入登录密码">
+        </label>
+      </div>
+      <button id="loginBtn" class="primary-button wide" type="button">进入任务台</button>
+      <button id="loginModeBtn" class="login-mode-button" type="button">使用密码登录</button>
+      <p id="loginHint" class="hint">演示环境会把验证码输出到后端控制台。</p>
+    </div>
+    <div class="login-preview">
+      <div class="preview-card floating">
+        <span class="status-pill waiting">待领取</span>
+        <h3>帮取快递</h3>
+        <p>菜鸟驿站 → 3 号宿舍楼</p>
+        <div class="preview-meta"><strong>¥8</strong><span>今天 18:00 前</span></div>
+      </div>
+      <div class="preview-card floating second">
+        <span class="status-pill progress">处理中</span>
+        <h3>打印课程资料</h3>
+        <p>40 页 · 黑白双面</p>
+        <div class="preview-meta"><strong>¥12</strong><span>剩余 42 分钟</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark small" aria-label="校园集市">JS</div>
+        <div><strong>校园集市</strong><span>校园任务板</span></div>
+      </div>
+      <nav class="nav-list" aria-label="主导航">
+        <button class="nav-item active" data-view="campus">
+          <span class="nav-icon">◎</span><span>校园论坛</span>
+        </button>
+        <button class="nav-item" data-view="explore">
+          <span class="nav-icon">⌂</span><span>任务大厅</span>
+        </button>
+        <button class="nav-item" data-view="shops">
+          <span class="nav-icon">⌖</span><span>周边店铺</span>
+        </button>
+        <button class="nav-item" data-view="mine">
+          <span class="nav-icon">◫</span><span>个人主页</span>
+        </button>
+      </nav>
+      <button id="publishButton" class="primary-button sidebar-action" type="button">＋ 发布任务</button>
+      <div class="sidebar-foot">
+        <div id="userAvatar" class="avatar">U</div>
+        <div class="user-copy"><strong id="userName">访客</strong><span>校园协作用户</span></div>
+        <button id="logoutBtn" class="icon-button" type="button" title="退出登录">↪</button>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">校园集市</span>
+          <h1 id="pageTitle">校园论坛</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="primary-button compact mobile-publish" id="mobilePublishButton" type="button">＋ 发布</button>
+        </div>
+      </header>
+
+      <section id="campusView" class="view-section">
+        <div class="campus-hero">
+          <div>
+            <span class="eyebrow light">校园论坛</span>
+            <h2>校园论坛，<br>每一件小事都值得被看见。</h2>
+            <p>打听、新闻、失物招领、二手闲置与校园话题，都在这里发生。</p>
+            <button id="openPostButton" class="light-button" type="button">＋ 发布校园内容</button>
+          </div>
+          <div class="hot-panel">
+            <div class="hot-head"><span>今日热帖 10</span><strong>今日</strong></div>
+            <div id="hotPosts" class="hot-list"></div>
+          </div>
+        </div>
+        <div class="campus-layout">
+          <div>
+            <div id="campusCategories" class="category-strip">
+              <button class="active" data-category="0">全部</button>
+              <button data-category="1">打听</button>
+              <button data-category="2">投稿</button>
+              <button data-category="3">校园新闻</button>
+              <button data-category="4">宣传</button>
+              <button data-category="5">失物招领</button>
+              <button data-category="6">话题</button>
+              <button data-category="7">二手闲置</button>
+            </div>
+            <div id="campusFeed" class="campus-feed"></div>
+            <div id="campusEmpty" class="empty-state hidden"><div class="empty-symbol">◇</div><h3>还没有校园内容</h3><p>发布第一条校园动态。</p></div>
+          </div>
+          <aside class="campus-side">
+            <div class="side-card">
+              <span class="eyebrow">校园入口</span>
+              <h3>校园里，还能做什么？</h3>
+              <button class="side-link" data-view-jump="explore"><span>领取校园任务</span><b>→</b></button>
+              <button class="side-link" data-view-jump="shops"><span>逛逛周边好店</span><b>→</b></button>
+            </div>
+            <div class="side-card soft-card">
+              <span class="eyebrow">社区提示</span>
+              <p>友善交流，真实发布。失物招领和二手交易请自行核验信息。</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="exploreView" class="view-section hidden">
+        <div class="cross-entry-grid">
+          <button class="cross-entry campus-entry" data-view-jump="campus"><span class="eyebrow light">校园交流</span><strong>进入校园论坛</strong><small>校园新闻 · 打听 · 闲置 · 话题</small></button>
+          <button class="cross-entry shop-entry" data-view-jump="shops"><span class="eyebrow">校园周边</span><strong>周边店铺</strong><small>咖啡、餐饮、生活服务</small></button>
+        </div>
+        <div class="hero">
+          <div>
+            <span class="eyebrow light">今日任务</span>
+            <h2>今天，帮别人解决一件小事。</h2>
+            <p>清晰的任务、透明的状态、可靠的领取记录。</p>
+          </div>
+          <div class="hero-metric">
+            <span>可领取任务</span>
+            <strong id="totalTasks">—</strong>
+            <small>实时任务池</small>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <span class="muted">这里只展示待领取任务，领取后会进入个人主页的“我的任务”。</span>
+          <button id="refreshButton" class="icon-button bordered" type="button" title="刷新">↻</button>
+        </div>
+        <div id="taskGrid" class="task-grid"></div>
+        <div class="empty-state hidden" id="taskEmpty">
+          <div class="empty-symbol">◇</div>
+          <h3>这里还没有任务</h3>
+          <p>换个筛选条件，或发布第一个校园任务。</p>
+        </div>
+      </section>
+
+      <section id="shopsView" class="view-section hidden">
+        <div class="section-heading">
+          <div><span class="eyebrow">校园周边</span><h2>周边店铺</h2></div>
+          <span class="muted">数据来自校园周边店铺库</span>
+        </div>
+        <div id="shopTypeTabs" class="category-strip"></div>
+        <div id="shopGrid" class="shop-grid"></div>
+        <div id="shopEmpty" class="empty-state hidden"><div class="empty-symbol">◇</div><h3>暂无店铺</h3><p>切换分类再看看。</p></div>
+      </section>
+
+      <section id="mineView" class="view-section hidden">
+        <div class="profile-grid">
+          <section class="profile-card">
+            <div class="profile-main">
+              <div id="profileAvatarLarge" class="profile-avatar-large">U</div>
+              <div>
+                <span class="eyebrow">个人主页</span>
+                <h2 id="profileDisplayName">校园用户</h2>
+                <p id="profileBio">还没有填写个人介绍。</p>
+              </div>
+            </div>
+            <div class="profile-stats">
+              <div><strong id="profilePostCount">0</strong><span>论坛内容</span></div>
+              <div><strong id="profileNoteCount">0</strong><span>探店笔记</span></div>
+              <div><strong id="profileFollowee">0</strong><span>关注</span></div>
+              <div><strong id="profileFans">0</strong><span>粉丝</span></div>
+            </div>
+          </section>
+          <section class="profile-card">
+            <div class="panel-head"><h3>编辑个人资料</h3><span>支持本地上传头像</span></div>
+            <form id="profileForm" class="form-grid compact-form">
+              <label class="field"><span>昵称</span><input name="nickName" maxlength="20" required></label>
+              <label class="field"><span>城市</span><input name="city" maxlength="40" placeholder="例如：杭州"></label>
+              <label class="field span-2"><span>个人介绍</span><textarea name="introduce" rows="3" maxlength="128"></textarea></label>
+              <div class="span-2 avatar-upload-row">
+                <input id="avatarFileInput" type="file" accept="image/*" hidden>
+                <button id="avatarUploadBtn" class="ghost-button" type="button">上传本地头像</button>
+                <span id="avatarUploadHint" class="muted">JPG / PNG / GIF</span>
+              </div>
+              <div class="form-actions span-2"><button class="primary-button" type="submit">保存资料</button></div>
+            </form>
+          </section>
+        </div>
+
+        <div class="profile-content-grid">
+          <section class="profile-card">
+            <div class="panel-head"><h3>设置密码</h3><span>设置后可使用手机号和密码登录</span></div>
+            <form id="passwordForm" class="form-grid compact-form">
+              <label class="field"><span>原密码</span><input name="oldPassword" type="password" placeholder="首次设置可留空"></label>
+              <label class="field"><span>新密码</span><input name="newPassword" type="password" minlength="6" required></label>
+              <div class="form-actions span-2"><button class="secondary" type="submit">更新密码</button></div>
+            </form>
+          </section>
+          <section class="profile-card">
+            <div class="panel-head"><h3>我的论坛内容</h3><span id="myPostSummary">最近发布</span></div>
+            <div id="myPostsList" class="mini-content-list"></div>
+          </section>
+          <section class="profile-card">
+            <div class="panel-head"><h3>我的探店笔记</h3><span>周边点评</span></div>
+            <div id="myBlogsList" class="mini-content-list"></div>
+          </section>
+        </div>
+
+        <div class="section-heading follow-heading">
+          <div><span class="eyebrow">我的关注</span><h2>关注的人</h2></div>
+          <span id="followingSummary" class="muted">0 位</span>
+        </div>
+        <div id="followingUserList" class="follow-user-grid"></div>
+
+        <div class="follow-content-grid">
+          <section class="profile-card">
+            <div class="panel-head"><h3>关注动态</h3><span>他们发布的校园帖子</span></div>
+            <div id="followingPostList" class="campus-feed compact-feed"></div>
+          </section>
+          <section class="profile-card">
+            <div class="panel-head"><h3>关注人的任务</h3><span>可直接领取</span></div>
+            <div id="followingTaskGrid" class="following-task-list"></div>
+          </section>
+        </div>
+
+        <div class="section-heading">
+          <div><span class="eyebrow">任务工作台</span><h2>我的任务</h2></div>
+          <div id="mineRoleTabs" class="segmented">
+            <button class="active" data-mine-role="PUBLISHER">我发布的</button>
+            <button data-mine-role="WORKER">我领取的</button>
+          </div>
+        </div>
+        <div id="mineGrid" class="task-grid"></div>
+        <div class="empty-state hidden" id="mineEmpty">
+          <div class="empty-symbol">◇</div>
+          <h3>暂时没有相关任务</h3>
+          <p>发布人核验任务，领取人提交完成或取消任务。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+      <div class="modal-head">
+        <div><span class="eyebrow">发布任务</span><h2 id="createTitle">发布一个任务</h2></div>
+        <button class="icon-button" data-close-modal type="button">×</button>
+      </div>
+      <form id="createForm" class="form-grid">
+        <label class="field span-2"><span>任务标题</span><input name="title" maxlength="120" required placeholder="例如：帮取一个快递"></label>
+        <label class="field span-2"><span>任务描述</span><textarea name="description" rows="4" maxlength="1000" placeholder="说明任务内容、注意事项和交付要求"></textarea></label>
+        <label class="field"><span>任务类型</span>
+          <select name="type">
+            <option value="EXPRESS">代取快递</option>
+            <option value="PRINT">打印资料</option>
+            <option value="ERRAND">跑腿代办</option>
+            <option value="STUDY">学习互助</option>
+            <option value="OTHER">其他</option>
+          </select>
+        </label>
+        <label class="field"><span>报酬（元）</span><input name="reward" type="number" min="0" step="0.01" value="8" required></label>
+        <label class="field"><span>地点</span><input name="location" maxlength="255" placeholder="例如：图书馆 → 3 号宿舍楼"></label>
+        <label class="field"><span>任务完成时间</span><input name="deadline" type="datetime-local" required></label>
+        <label class="field"><span>进行时间（分钟）</span><input name="durationMinutes" type="number" min="10" max="60" step="1" value="30" required></label>
+        <div class="form-actions span-2">
+          <button class="ghost-button" data-close-modal type="button">取消</button>
+          <button class="primary-button" type="submit">发布任务</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="postModalBackdrop" class="modal-backdrop hidden">
+    <section class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><span class="eyebrow">校园发布</span><h2>发布校园内容</h2></div>
+        <button class="icon-button" data-close-post-modal type="button">×</button>
+      </div>
+      <form id="postForm" class="form-grid">
+        <label class="field"><span>内容分类</span>
+          <select name="category">
+            <option value="1">打听</option>
+            <option value="2">投稿</option>
+            <option value="3">校园新闻</option>
+            <option value="4">宣传</option>
+            <option value="5">失物招领</option>
+            <option value="6">话题</option>
+            <option value="7">二手闲置</option>
+          </select>
+        </label>
+        <label class="field"><span>标题</span><input name="title" maxlength="160" required placeholder="一句话说清楚内容"></label>
+        <label class="field span-2"><span>正文</span><textarea name="content" rows="6" maxlength="3000" required placeholder="分享校园里的新鲜事、问题或闲置物品"></textarea></label>
+        <label class="field span-2"><span>图片链接（可选，最多 9 张，用英文逗号分隔）</span><input name="images" placeholder="也可以点击下方按钮从本地上传"></label>
+        <div class="span-2 avatar-upload-row">
+          <input id="postImageFileInput" type="file" accept="image/*" multiple hidden>
+          <button id="postImageUploadBtn" class="ghost-button" type="button">本地上传图片</button>
+          <span id="postImageUploadHint" class="muted">最多 9 张</span>
+        </div>
+        <div id="postImagePreview" class="upload-preview span-2"></div>
+        <div class="form-actions span-2">
+          <button class="ghost-button" data-close-post-modal type="button">取消</button>
+          <button class="primary-button" type="submit">立即发布</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="postDrawerBackdrop" class="drawer-backdrop hidden">
+    <aside class="task-drawer" style="width:min(680px,100%)">
+      <div class="drawer-head">
+        <button class="icon-button" id="closePostDrawer" type="button">←</button>
+        <span class="eyebrow">校园详情</span>
+        <button class="icon-button" id="refreshPostDetail" type="button" title="刷新">↻</button>
+      </div>
+      <div id="postDetailContent" class="detail-content"></div>
+    </aside>
+  </div>
+
+  <div id="shopDrawerBackdrop" class="drawer-backdrop hidden">
+    <aside class="task-drawer" style="width:min(760px,100%)">
+      <div class="drawer-head">
+        <button class="icon-button" id="closeShopDrawer" type="button">←</button>
+        <span class="eyebrow">店铺详情</span>
+        <button class="icon-button" id="refreshShopDetail" type="button" title="刷新">↻</button>
+      </div>
+      <div id="shopDetailContent" class="detail-content"></div>
+    </aside>
+  </div>
+
+  <div id="reviewModalBackdrop" class="modal-backdrop hidden">
+    <section class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><span class="eyebrow">探店笔记</span><h2>发布探店笔记</h2></div>
+        <button class="icon-button" data-close-review-modal type="button">×</button>
+      </div>
+      <form id="reviewForm" class="form-grid">
+        <label class="field span-2"><span>标题</span><input name="title" maxlength="255" required placeholder="给这次探店起个标题"></label>
+        <label class="field span-2"><span>探店内容</span><textarea name="content" rows="6" required placeholder="菜品、环境、服务、价格感受都可以写"></textarea></label>
+        <div class="span-2 avatar-upload-row">
+          <input id="reviewImageFileInput" type="file" accept="image/*" multiple hidden>
+          <button id="reviewImageUploadBtn" class="ghost-button" type="button">本地上传图片</button>
+          <span id="reviewImageUploadHint" class="muted">最多 9 张</span>
+        </div>
+        <div id="reviewImagePreview" class="upload-preview span-2"></div>
+        <div class="form-actions span-2">
+          <button class="ghost-button" data-close-review-modal type="button">取消</button>
+          <button class="primary-button" type="submit">发布笔记</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="userProfileBackdrop" class="modal-backdrop hidden">
+    <section class="modal-card user-profile-card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><span class="eyebrow">校园用户</span><h2>个人资料</h2></div>
+        <button class="icon-button" data-close-user-profile type="button">×</button>
+      </div>
+      <div id="userProfileContent" class="user-profile-content"></div>
+    </section>
+  </div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop hidden">
+    <aside class="task-drawer" role="dialog" aria-modal="true" aria-labelledby="detailContent">
+      <div class="drawer-head">
+        <button class="icon-button" id="closeDrawer" type="button">←</button>
+        <span class="eyebrow">任务详情</span>
+        <button class="icon-button" id="refreshDetail" type="button" title="刷新">↻</button>
+      </div>
+      <div id="detailContent" class="detail-content"></div>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="./js/task-modern.js?v=20261102-6"></script>
+</body>
+</html>

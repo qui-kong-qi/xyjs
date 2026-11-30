@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$PROJECT_DIR$/campus-platform/src/main/java/com/xyjs/mapper/BlogMapper.java" value="fd2d1e21-c31c-4c88-88c4-558af0bc4ac9" />
+    <file url="file://$PROJECT_DIR$/campus-platform/src/main/java/com/xyjs/mapper/FollowMapper.java" value="fd2d1e21-c31c-4c88-88c4-558af0bc4ac9" />
+    <file url="file://$PROJECT_DIR$/pom.xml" value="fd2d1e21-c31c-4c88-88c4-558af0bc4ac9" />
+  </component>
+</project>
