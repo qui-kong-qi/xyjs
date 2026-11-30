@@ -1,4 +1,4 @@
-package com.xyjs;
+package java.com.xyjs;
 
 import com.xyjs.service.impl.ShopServiceImpl;
 import org.junit.jupiter.api.Test;

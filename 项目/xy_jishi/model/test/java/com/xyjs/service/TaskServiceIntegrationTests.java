@@ -1,4 +1,4 @@
-package com.xyjs.service;
+package java.com.xyjs.service;
 
 import com.xyjs.dto.Result;
 import com.xyjs.dto.TaskCreateDTO;

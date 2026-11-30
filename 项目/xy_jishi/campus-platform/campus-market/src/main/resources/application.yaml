@@ -11,7 +11,7 @@ spring:
   redis:
     host: 127.0.0.1
     port: 6379
-#    password: 123321
+    #    password: 123321
     lettuce:
       pool:
         max-active: 10
@@ -28,3 +28,4 @@ logging:
 
 xyjs:
   upload-dir: ${XYJS_UPLOAD_DIR:D:/AiFile/Project Experience/Xyjs/Xyjs_web/nginx-1.18.0/html/hmdp/imgs}
+

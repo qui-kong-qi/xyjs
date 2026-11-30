@@ -1,4 +1,4 @@
-package com.xyjs;
+package java.com.xyjs;
 
 import org.springframework.boot.test.context.SpringBootTest;
 

@@ -2,7 +2,6 @@ package com.xyjs.mapper;
 
 import com.xyjs.entity.Blog;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * <p>
