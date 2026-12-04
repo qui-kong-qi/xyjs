@@ -7,15 +7,15 @@ spring: # Spring Boot 核心配置
     driver-class-name: com.mysql.cj.jdbc.Driver # MySQL 8 驱动
     url: jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true # 数据库连接串，关闭 SSL 并允许公钥认证
     username: root # 数据库用户名
-    password: root # 数据库密码，生产环境应改为环境变量注入
+    password: ${MYSQL_PASSWORD}
   cloud:
     nacos:
       server-addr: 127.0.0.1:8848 # Nacos服务器地址
       username: nacos # Nacos用户名
-      password: nacos # Nacos密码
+      password: ${NACOS_PASSWORD}
       config:
         username: nacos # Nacos用户名
-        password: nacos # Nacos密码
+        password: ${NACOS_PASSWORD}
         import-check:
           enabled: false # 禁用导入检查
     sentinel:

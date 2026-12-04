@@ -30,10 +30,10 @@ spring: # Spring Boot 核心配置
     nacos:
       server-addr: 127.0.0.1:8848 # Nacos服务器地址
       username: nacos # Nacos用户名
-      password: nacos # Nacos密码
+      password: ${NACOS_PASSWORD}
       config:
         username: nacos # Nacos用户名
-        password: nacos # Nacos密码
+        password: ${NACOS_PASSWORD}
         import-check:
           enabled: false # 禁用导入检查
   jackson: # JSON 序列化配置
