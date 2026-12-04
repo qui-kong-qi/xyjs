@@ -8,7 +8,7 @@ import com.xyjs.dto.UserDTO;
 import com.xyjs.entity.Blog;
 import com.xyjs.entity.Follow;
 import com.xyjs.entity.ScrollResult;
-import com.xyjs.entity.User;
+import com.xyjs.feign.UserFeignClient;
 import com.xyjs.mapper.BlogMapper;
 import com.xyjs.service.IBlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -37,12 +37,12 @@ import java.util.Set;
  */
 @Service
 public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IBlogService {
-    @Autowired
-    private UserServiceImpl userService;
     @Resource
     private StringRedisTemplate stringRedisTemplate;
     @Autowired
     private IFollowService followService;
+    @Autowired
+    private UserFeignClient userFeignClient;
 
 
     @Override
@@ -126,9 +126,13 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         //根据用户ID查询用户
         for (String s : set) {
             Long userId = Long.valueOf(s);
-            User user = userService.getById(userId);
-            UserDTO userDTO = BeanUtil.copyProperties(user, UserDTO.class);
-            userDTOList.add(userDTO);
+            Result<UserDTO> result = userFeignClient.getUser(userId);
+            UserDTO user = result == null ? null : result.getData();
+            // 用户已注销或用户服务不可用时跳过，不影响其他点赞用户展示
+            if (user == null) {
+                continue;
+            }
+            userDTOList.add(BeanUtil.copyProperties(user, UserDTO.class));
         }
         return Result.ok(userDTOList);
     }
@@ -206,7 +210,7 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     public Result queryBlogById(Long id) {
         Blog blog = this.getById(id);
         if (blog == null) {
-            Result.fail("博客不存在");
+            return Result.fail("博客不存在");
         }
         queryByUser(blog);
         //查询blog是否被当前用户点赞
@@ -215,15 +219,30 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     }
 
     private void isBlogLiked(Long id, Blog blog) {
-        Long userId = UserHolder.getUser().getId();
-        Double score = stringRedisTemplate.opsForZSet().score("blog:liked:" + id, userId.toString());
+        UserDTO user = UserHolder.getUser();
+        // 未登录（如首页热门笔记）时无需查询点赞状态
+        if (user == null) {
+            blog.setIsLike(false);
+            return;
+        }
+        Double score = stringRedisTemplate.opsForZSet().score("blog:liked:" + id, user.getId().toString());
         blog.setIsLike(score != null);
     }
 
+    /**
+     * 填充博客作者昵称、头像。
+     * 作者信息来自用户服务，调用失败或用户已注销时降级为默认值，避免整个列表返回 500。
+     */
     private void queryByUser(Blog blog) {
         Long userId = blog.getUserId();
-        User user = userService.getById(userId);
-        blog.setName(user.getNickName());
+        Result<UserDTO> result = userFeignClient.getUser(userId);
+        UserDTO user = result == null ? null : result.getData();
+        if (user == null) {
+            blog.setName("校园用户");
+            blog.setIcon(null);
+            return;
+        }
+        blog.setName(StrUtil.blankToDefault(user.getNickName(), "校园用户"));
         blog.setIcon(user.getIcon());
     }
 

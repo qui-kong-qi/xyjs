@@ -34,6 +34,8 @@
 
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
+  // 64 位 ID 必须始终按字符串处理；转换成 Number 会丢失精度并导致详情查询失败
+  const sameId = (left, right) => String(left) === String(right);
   const loginScreen = $("#loginScreen");
   const appShell = $("#appShell");
   const taskGrid = $("#taskGrid");
@@ -379,9 +381,9 @@
   async function togglePostLike(id) {
     try {
       const payload = await request(`/campus/post/${id}/like`, { method: "POST" });
-      state.campusPosts = state.campusPosts.map(post => Number(post.id) === Number(id) ? payload.data : post);
-      state.hotPosts = state.hotPosts.map(post => Number(post.id) === Number(id) ? payload.data : post);
-      if (state.currentPost && Number(state.currentPost.id) === Number(id)) {
+      state.campusPosts = state.campusPosts.map(post => sameId(post.id, id) ? payload.data : post);
+      state.hotPosts = state.hotPosts.map(post => sameId(post.id, id) ? payload.data : post);
+      if (state.currentPost && sameId(state.currentPost.id, id)) {
         state.currentPost = payload.data;
         renderPostDetail();
       }
@@ -403,7 +405,7 @@
       });
       state.postComments.push(payload.data);
       state.currentPost.commentCount = Number(state.currentPost.commentCount || 0) + 1;
-      state.campusPosts = state.campusPosts.map(post => Number(post.id) === Number(state.currentPost.id)
+      state.campusPosts = state.campusPosts.map(post => sameId(post.id, state.currentPost.id)
         ? { ...post, commentCount: state.currentPost.commentCount } : post);
       renderPostDetail();
       renderCampusFeed();

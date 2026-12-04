@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+import static com.xyjs.utils.RedisConstants.*;
 import static com.xyjs.utils.SystemConstants.USER_NICK_NAME_PREFIX;
 
 /**

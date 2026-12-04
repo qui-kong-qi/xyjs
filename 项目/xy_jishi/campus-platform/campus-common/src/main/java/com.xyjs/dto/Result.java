@@ -11,23 +11,30 @@ import java.util.List;
  */
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
-public class Result {
+
+public class Result<T> {
     private Boolean success;
     private String errorMsg;
-    private Object data;
+    private T data;
     private Long total;
 
-    public static Result ok(){
-        return new Result(true, null, null, null);
+    public Result(Boolean success, String errorMsg, T data, Long total) {
+        this.success = success;
+        this.errorMsg = errorMsg;
+        this.data = data;
+        this.total = total;
     }
-    public static Result ok(Object data){
-        return new Result(true, null, data, null);
+
+    public static <T> Result<T> ok(){
+        return new Result<>(true, null, null, null);
     }
-    public static Result ok(List<?> data, Long total){
-        return new Result(true, null, data, total);
+    public static <T> Result<T> ok(T data){
+        return new Result<>(true, null, data, null);
     }
-    public static Result fail(String errorMsg){
-        return new Result(false, errorMsg, null, null);
+    public static <T> Result<List<T>> okPage(List<T> data, Long total){
+        return new Result<>(true, null, data, total);
+    }
+    public static <T> Result<T> fail(String errorMsg){
+        return new Result<>(false, errorMsg, null, null);
     }
 }

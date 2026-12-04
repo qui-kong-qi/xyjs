@@ -17,7 +17,6 @@
     <description>校园集市任务与交流平台</description>
 
     <modules>
-        <module>model</module>
         <module>campus-platform</module>
         <module>gateway</module>
     </modules>
@@ -86,10 +85,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.data</groupId>

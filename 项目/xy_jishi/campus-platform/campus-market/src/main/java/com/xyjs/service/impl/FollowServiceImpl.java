@@ -6,12 +6,10 @@ import com.xyjs.dto.Result;
 import com.xyjs.dto.UserDTO;
 import com.xyjs.dto.UserProfileVO;
 import com.xyjs.entity.Follow;
-import com.xyjs.entity.User;
 import com.xyjs.entity.UserInfo;
+import com.xyjs.feign.UserFeignClient;
 import com.xyjs.mapper.FollowMapper;
 import com.xyjs.service.IFollowService;
-import com.xyjs.service.IUserInfoService;
-import com.xyjs.service.IUserService;
 import com.xyjs.utils.UserHolder;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -39,10 +37,9 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     private FollowMapper followMapper;
 
     @Resource
-    private IUserService userService;
+    private UserFeignClient userFeignClient;
 
-    @Resource
-    private IUserInfoService userInfoService;
+
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
@@ -57,7 +54,8 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
         if (userId.equals(targetUserId)) {
             return Result.fail("不能关注自己");
         }
-        if (userService.getById(targetUserId) == null) {
+        Result<UserDTO> targetUser = userFeignClient.getUser(targetUserId);
+        if (targetUser == null || targetUser.getData() == null) {
             return Result.fail("用户不存在");
         }
         if (isFollow == null) {
@@ -111,7 +109,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     @Override
     public Result publicProfile(Long targetUserId) {
         Long userId = currentUserId();
-        UserProfileVO profile = userService.getProfile(targetUserId);
+        UserProfileVO profile = userFeignClient.getMe(targetUserId).getData();
         if (profile == null) {
             return Result.fail("用户不存在");
         }
@@ -171,19 +169,19 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
      * 关注关系变化时同步个人页上的关注数和粉丝数。
      */
     private void changeFollowCounts(Long userId, Long targetUserId, int delta) {
-        UserInfo mine = userInfoService.getById(userId);
+        UserInfo mine = userFeignClient.getInfoById(userId).getData();
         if (mine == null) {
             mine = new UserInfo().setUserId(userId).setFollowee(0).setFans(0);
         }
         mine.setFollowee(Math.max(0, safeNumber(mine.getFollowee()) + delta));
-        userInfoService.saveOrUpdate(mine);
+        userFeignClient.saveOrUpdate(mine);
 
-        UserInfo target = userInfoService.getById(targetUserId);
+        UserInfo target = userFeignClient.getInfoById(targetUserId).getData();
         if (target == null) {
             target = new UserInfo().setUserId(targetUserId).setFollowee(0).setFans(0);
         }
         target.setFans(Math.max(0, safeNumber(target.getFans()) + delta));
-        userInfoService.saveOrUpdate(target);
+        userFeignClient.saveOrUpdate(target);
     }
 
     /**
@@ -208,7 +206,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     private List<UserProfileVO> buildUserSummaries(List<Long> userIds) {
         List<UserProfileVO> users = new ArrayList<>();
         for (Long userId : userIds) {
-            UserProfileVO profile = userService.getProfile(userId);
+            UserProfileVO profile = userFeignClient.getMe(userId).getData();
             if (profile == null) {
                 continue;
             }
@@ -225,7 +223,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     private List<UserDTO> buildUserDtos(List<Long> userIds) {
         List<UserDTO> users = new ArrayList<>();
         for (Long userId : userIds) {
-            User user = userService.getById(userId);
+            UserDTO user = userFeignClient.getUser(userId).getData();
             if (user == null) {
                 continue;
             }

@@ -7,9 +7,11 @@ import com.xyjs.dto.UserDTO;
 import com.xyjs.entity.Blog;
 import com.xyjs.service.IBlogService;
 import com.xyjs.service.IBlogCommentsService;
-import com.xyjs.service.IUserService;
 
 
+
+import com.xyjs.utils.SystemConstants;
+import com.xyjs.utils.UserHolder;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
@@ -29,8 +31,6 @@ public class BlogController {
 
     @Resource
     private IBlogService blogService;
-    @Resource
-    private IUserService userService;
     @Resource
     private IBlogCommentsService blogCommentsService;
 

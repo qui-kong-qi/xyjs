@@ -2,8 +2,11 @@ package com.xyjs.config;
 
 import com.xyjs.dto.Result;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * 全局异常处理：捕获异常并统一返回失败结果。
@@ -19,5 +22,15 @@ public class WebExceptionAdvice {
     public Result handleRuntimeException(RuntimeException e) {
         log.error(e.toString(), e);
         return Result.fail("服务器异常");
+    }
+
+    /**
+     * 捕获请求参数/路径变量类型转换失败（如把 /user/login 中的 login 当成 Long id），返回 400 而非 500
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        log.warn("参数类型不匹配，name={}, value={}", e.getName(), e.getValue());
+        return Result.fail("请求参数类型错误：" + e.getName());
     }
 }

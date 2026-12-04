@@ -1,15 +1,13 @@
 package com.xyjs.controller;
 
 
-import com.xyjs.dto.LoginFormDTO;
-import com.xyjs.dto.Result;
-import com.xyjs.dto.UserDTO;
-import com.xyjs.dto.UserPasswordUpdateDTO;
-import com.xyjs.dto.UserProfileUpdateDTO;
+
+import com.xyjs.dto.*;
 import com.xyjs.entity.User;
 import com.xyjs.entity.UserInfo;
 import com.xyjs.service.IUserInfoService;
 import com.xyjs.service.IUserService;
+
 import com.xyjs.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -94,7 +92,7 @@ public class UserController {
         return Result.ok(info);
     }
     /** 查询指定用户昵称、头像 */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result getUser(@PathVariable("id") Long id){
         // 查询用户
         User user = userService.getById(id);
@@ -102,10 +100,36 @@ public class UserController {
             return Result.fail("用户不存在");
         }
         // 返回用户
+        return Result.ok(toUserDTO(user));
+    }
+
+    /**
+     * 内部接口：供其他微服务按 ID 查询用户昵称、头像。
+     * 该路径已在 Mvconfig 中排除登录拦截，服务间调用无需携带 token。
+     */
+    @GetMapping("/internal/{id:\\d+}")
+    public Result getUserInternal(@PathVariable("id") Long id){
+        User user = userService.getById(id);
+        if (user == null) {
+            return Result.fail("用户不存在");
+        }
+        return Result.ok(toUserDTO(user));
+    }
+
+    /** 只对外暴露昵称、头像等公开字段，避免手机号、密码外泄 */
+    private UserDTO toUserDTO(User user) {
         UserDTO userDTO = new UserDTO();
         userDTO.setId(user.getId());
         userDTO.setNickName(user.getNickName());
         userDTO.setIcon(user.getIcon());
-        return Result.ok(userDTO);
+        return userDTO;
     }
+    /**
+     * 保存或更新用户信息
+     */
+    @PostMapping("/info/internal/saveOrUpdate")
+    public Result saveOrUpdate(@RequestBody UserInfo userInfo) {
+        return Result.ok(userInfoService.saveOrUpdate(userInfo));
+    }
+
 }

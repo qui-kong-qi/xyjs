@@ -2,13 +2,13 @@ package com.xyjs.service.impl;
 
 import com.xyjs.entity.BlogComments;
 import com.xyjs.entity.Blog;
-import com.xyjs.entity.User;
 import com.xyjs.dto.BlogCommentCreateDTO;
 import com.xyjs.dto.Result;
 import com.xyjs.dto.UserDTO;
+import com.xyjs.feign.UserFeignClient;
 import com.xyjs.mapper.BlogMapper;
 import com.xyjs.mapper.BlogCommentsMapper;
-import com.xyjs.mapper.UserMapper;
+
 import com.xyjs.service.IBlogCommentsService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -31,10 +31,9 @@ import java.util.List;
  */
 @Service
 public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, BlogComments> implements IBlogCommentsService {
-
+    // 用户信息远程调用
     @Resource
-    private UserMapper userMapper;
-
+    private UserFeignClient userFeignClient;
     @Resource
     private BlogMapper blogMapper;
 
@@ -82,8 +81,10 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
         return Result.ok(comment);
     }
 
+    // 填充用户信息
     private void fillUser(BlogComments comment) {
-        User user = userMapper.selectById(comment.getUserId());
+        Result<UserDTO> result = userFeignClient.getUser(comment.getUserId());
+        UserDTO user = result == null ? null : result.getData();
         comment.setUserName(user == null || !StringUtils.hasText(user.getNickName()) ? "校园用户" : user.getNickName());
         comment.setUserIcon(user == null ? null : user.getIcon());
     }

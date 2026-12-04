@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -20,8 +22,9 @@ public class CampusPost implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    // 帖子主键，数据库自增
-    @TableId(value = "id", type = IdType.AUTO)
+    // 帖子主键由 RedisIdWorker 生成，返回前端时转成字符串，避免 JavaScript 丢失 64 位整数精度
+    @JsonSerialize(using = ToStringSerializer.class)
+    @TableId(value = "id", type = IdType.INPUT)
     private Long id;
     // 发布者用户 ID
     private Long userId;

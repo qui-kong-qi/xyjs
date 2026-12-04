@@ -54,7 +54,7 @@ public class UploadController {
     }
 
     /** 删除探店笔记图片 */
-    @GetMapping("/blog/delete")
+    @DeleteMapping("/blog/delete")
     public Result deleteBlogImg(@RequestParam("name") String filename) {
         return deleteImage(filename);
     }

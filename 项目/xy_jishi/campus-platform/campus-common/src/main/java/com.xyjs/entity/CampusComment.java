@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -20,10 +22,12 @@ public class CampusComment implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    // 评论主键，数据库自增
-    @TableId(value = "id", type = IdType.AUTO)
+    // 评论主键由 RedisIdWorker 生成，返回前端时转成字符串，避免 JavaScript 丢失精度
+    @JsonSerialize(using = ToStringSerializer.class)
+    @TableId(value = "id", type = IdType.INPUT)
     private Long id;
-    // 所属帖子 ID
+    // 所属帖子 ID 同样是 64 位整数，返回前端时必须序列化为字符串
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long postId;
     // 评论者用户 ID
     private Long userId;

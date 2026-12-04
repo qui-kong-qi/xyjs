@@ -7,18 +7,19 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xyjs.dto.CampusCommentCreateDTO;
 import com.xyjs.dto.CampusPostCreateDTO;
 import com.xyjs.dto.Result;
+import com.xyjs.dto.UserDTO;
 import com.xyjs.entity.CampusComment;
 import com.xyjs.entity.CampusPost;
 import com.xyjs.entity.Follow;
-import com.xyjs.entity.User;
+import com.xyjs.feign.UserFeignClient;
 import com.xyjs.mapper.CampusCommentMapper;
 import com.xyjs.mapper.CampusPostMapper;
 import com.xyjs.mapper.FollowMapper;
-import com.xyjs.mapper.UserMapper;
 import com.xyjs.service.ICampusService;
 import com.xyjs.service.IFollowService;
 import com.xyjs.utils.RedisIdWorker;
 import com.xyjs.utils.UserHolder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,9 +77,8 @@ public class CampusServiceImpl implements ICampusService {
     @Resource
     private FollowMapper followMapper;
 
-    @Resource
-    private UserMapper userMapper;
-
+    @Autowired
+    private UserFeignClient userFeignClient;
     @Resource
     private IFollowService followService;
 
@@ -96,7 +96,10 @@ public class CampusServiceImpl implements ICampusService {
         //查Redis
         String key = "Categories";
         String json = stringRedisTemplate.opsForValue().get(key);
-        if (!json.isEmpty()) {
+        // 判断 Redis 中是否存在分类数据
+        //StringUtils.hasText(json) 意思是判断 json 是否有文本内容，即是否为空或 null
+        if (StringUtils.hasText(json)) {
+
             return Result.ok(JSONUtil.toList(json, Map.class));
         }
         List<Map<String, Object>> result = new ArrayList<>();
@@ -131,7 +134,7 @@ public class CampusServiceImpl implements ICampusService {
         );
         // 填充帖子视图
         result.getRecords().forEach(this::fillPostView);
-        return Result.ok(result.getRecords(), result.getTotal());
+        return Result.okPage(result.getRecords(), result.getTotal());
     }
 
     /**
@@ -145,7 +148,7 @@ public class CampusServiceImpl implements ICampusService {
         Long userId = currentUserId();
         List<Long> followingIds = followService.followingIds(userId);
         if (followingIds.isEmpty()) {
-            return Result.ok(new ArrayList<>(), 0L);
+            return Result.okPage(new ArrayList<>(), 0L);
         }
         // 分页参数，防止越界
         int safePage = Math.max(page, 1);
@@ -159,7 +162,7 @@ public class CampusServiceImpl implements ICampusService {
         long end = start + safePageSize - 1;
         Set<String> cachedIds = stringRedisTemplate.opsForZSet().reverseRange(feedKey, start, end);
         if (cachedIds == null || cachedIds.isEmpty()) {
-            return Result.ok(new ArrayList<>(), safeNumber(stringRedisTemplate.opsForZSet().zCard(feedKey)));
+            return Result.okPage(new ArrayList<>(), safeNumber(stringRedisTemplate.opsForZSet().zCard(feedKey)));
         }
 
         Set<Long> followingSet = new LinkedHashSet<>(followingIds);
@@ -186,7 +189,7 @@ public class CampusServiceImpl implements ICampusService {
             fillPostView(post);
             orderedPosts.add(post);
         }
-        return Result.ok(orderedPosts, safeNumber(stringRedisTemplate.opsForZSet().zCard(feedKey)));
+        return Result.okPage(orderedPosts, safeNumber(stringRedisTemplate.opsForZSet().zCard(feedKey)));
     }
 
     /**
@@ -249,7 +252,7 @@ public class CampusServiceImpl implements ICampusService {
                         .orderByDesc(CampusPost::getCreateTime)
         );
         result.getRecords().forEach(this::fillPostView);
-        return Result.ok(result.getRecords(), result.getTotal());
+        return Result.okPage(result.getRecords(), result.getTotal());
     }
 
     /**
@@ -261,7 +264,7 @@ public class CampusServiceImpl implements ICampusService {
         if (post == null || !Integer.valueOf(1).equals(post.getStatus())) {
             return Result.fail("帖子不存在");
         }
-        fillPostView(post);
+        fillPostView(post);    // 填充帖子视图
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("post", post);
         data.put("comments", queryComments(postId));
@@ -441,13 +444,14 @@ public class CampusServiceImpl implements ICampusService {
      * 填充帖子作者和当前用户点赞状态。
      */
     private void fillPostView(CampusPost post) {
-        User user = userMapper.selectById(post.getUserId());
-        if (user == null) {
+        UserDTO user = userFeignClient.getUser(post.getUserId()).getData();
+        if (user == null || !StringUtils.hasText(user.getNickName())) {
             post.setUserName("校园用户");
-            post.setUserIcon(null);
+            post.setUserIcon(user == null ? null : user.getIcon());
+        } else {
+            post.setUserName(user.getNickName());
+            post.setUserIcon(user.getIcon());
         }
-        post.setUserName(user.getNickName());
-        post.setUserIcon(user.getIcon());
         //在redis里面查询当前用户是否点赞
         Double score = stringRedisTemplate.opsForZSet().score(
                 FORUM_LIKED_KEY + post.getId(),
@@ -460,7 +464,7 @@ public class CampusServiceImpl implements ICampusService {
      * 填充评论作者信息。
      */
     private void fillCommentView(CampusComment comment) {
-        User user = userMapper.selectById(comment.getUserId());
+        UserDTO user = userFeignClient.getUser(comment.getUserId()).getData();
         comment.setUserName(user == null || !StringUtils.hasText(user.getNickName())
                 ? "校园用户"
                 : user.getNickName());

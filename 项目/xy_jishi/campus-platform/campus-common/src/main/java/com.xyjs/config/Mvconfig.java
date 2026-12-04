@@ -18,19 +18,13 @@ public class Mvconfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 先根据 token 恢复登录用户，再交给登录拦截器判断
+        registry.addInterceptor(new RefreshTokenInterceptor(stringRedisTemplate))
+                .addPathPatterns("/**")
+                .order(0);
+        // 默认全部要求登录，白名单（匿名入口 + 公开 GET）在 LoginInterceptor 内维护
         registry.addInterceptor(new LoginInterceptor())
                 .addPathPatterns("/**")
-                .excludePathPatterns(
-                        "/user/code",
-                        "/user/login",
-                        "/user/register",
-                        "/shop/**",
-                        "/voucher/**",
-                        "/shop-type/**",
-                        "/upload/**",
-                        "/favicon.ico",
-                        "/blog/hot"
-                ).order(1);
-        registry.addInterceptor(new RefreshTokenInterceptor(stringRedisTemplate)).order(0);
+                .order(1);
     }
 }

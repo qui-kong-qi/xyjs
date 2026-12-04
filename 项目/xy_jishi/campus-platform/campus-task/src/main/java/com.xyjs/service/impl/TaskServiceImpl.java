@@ -2,15 +2,20 @@ package com.xyjs.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+
 import com.xyjs.dto.Result;
 import com.xyjs.dto.TaskCreateDTO;
 import com.xyjs.dto.UserDTO;
 import com.xyjs.entity.TaskItem;
 import com.xyjs.entity.TaskOrder;
+import com.xyjs.feign.FollowFeignClient;
 import com.xyjs.mapper.TaskItemMapper;
 import com.xyjs.mapper.TaskOrderMapper;
-import com.xyjs.service.IFollowService;
+
 import com.xyjs.service.ITaskService;
+
+
 import com.xyjs.utils.CacheClient;
 import com.xyjs.utils.RedisIdWorker;
 import com.xyjs.utils.UserHolder;
@@ -61,9 +66,9 @@ public class TaskServiceImpl implements ITaskService {
     @Resource
     private TaskOrderMapper taskOrderMapper;
 
-    @Resource
-    private IFollowService followService;
 
+    @Resource
+    private FollowFeignClient followFeignClient;
     @Resource
     private RedisIdWorker redisIdWorker;
 
@@ -90,7 +95,7 @@ public class TaskServiceImpl implements ITaskService {
         }
 
         List<TaskItem> pageTasks = pageList(waitingTasks, page, pageSize);
-        return Result.ok(pageTasks, (long) waitingTasks.size());
+        return Result.okPage(pageTasks, (long) waitingTasks.size());
     }
 
     /**
@@ -117,7 +122,7 @@ public class TaskServiceImpl implements ITaskService {
         }
 
         List<TaskItem> pageTasks = pageList(tasks, page, pageSize);
-        return Result.ok(pageTasks, (long) tasks.size());
+        return Result.okPage(pageTasks, (long) tasks.size());
     }
 
     /**
@@ -127,9 +132,17 @@ public class TaskServiceImpl implements ITaskService {
     public Result followedTasks(int page, int pageSize) {
         refreshTaskStates();
         Long userId = currentUserId();
-        List<Long> publisherIds = followService.followingIds(userId);
-        if (publisherIds.isEmpty()) {
-            return Result.ok(new ArrayList<>(), 0L);
+        Result<List<Long>> followingResult = followFeignClient.getFollowingId(userId);
+        // Sentinel 熔断或下游服务异常时会走 fallback，此时 data 为 null，需要返回明确错误。
+        if (followingResult == null || !Boolean.TRUE.equals(followingResult.getSuccess())) {
+            String message = followingResult == null
+                    ? "关注服务暂不可用，请稍后重试"
+                    : followingResult.getErrorMsg();
+            return Result.fail(message);
+        }
+        List<Long> publisherIds = followingResult.getData();
+        if (publisherIds == null || publisherIds.isEmpty()) {
+            return Result.okPage(new ArrayList<>(), 0L);
         }
 
         String cacheKey = TASK_FOLLOW_KEY + userId;
@@ -140,7 +153,7 @@ public class TaskServiceImpl implements ITaskService {
         }
 
         List<TaskItem> pageTasks = pageList(tasks, page, pageSize);
-        return Result.ok(pageTasks, (long) tasks.size());
+        return Result.okPage(pageTasks, (long) tasks.size());
     }
 
     /**

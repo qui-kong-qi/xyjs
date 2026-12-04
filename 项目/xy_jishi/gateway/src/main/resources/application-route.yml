@@ -1,0 +1,36 @@
+spring:
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origin-patterns: ["*"]   # 允许所有来源
+            allowed-methods: ["*"]           # 允许所有 HTTP 方法
+            allowed-headers: ["*"]           # 允许所有请求头
+            max-age: 3600                    # 预检结果缓存 1 小时
+
+      routes:
+        # 1. 用户/认证服务：注册名 user-service（campus-auth，9002）
+        - id: user-service-route
+          uri: lb://user-service
+          predicates:
+            - Path=/user/**
+          order: 1
+
+        # 2. 任务服务：注册名 task-service（campus-task，9003）
+        - id: task-service-route
+          uri: lb://task-service
+          predicates:
+            - Path=/task/**
+          order: 2
+
+        # 3. 集市主服务：注册名 market（campus-market，9001）
+        - id: market-route
+          uri: lb://market
+          predicates:
+            - Path=/blog/**,/blog-comments/**,/campus/**,/follow/**,/shop/**,/shop-type/**,/upload/**,/voucher/**,/voucher-order/**
+          order: 3
+
+      default-filters:
+        # 当下游服务也写了 CORS 头时去重，避免浏览器报 "multiple values"
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE

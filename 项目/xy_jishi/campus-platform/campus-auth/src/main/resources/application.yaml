@@ -1,0 +1,53 @@
+server: # Web 服务配置
+  port: ${SERVER_PORT:9002} # 服务端口，market 占用 9001，认证服务用 9002
+
+spring: # Spring Boot 核心配置
+  application: # 应用信息
+    name: user-service # 服务名，必须与 Feign 契约 @FeignClient(name = "user-service") 一致
+  datasource: # 数据源配置
+    driver-class-name: com.mysql.cj.jdbc.Driver # MySQL 8 驱动
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8} # 数据库连接串，含时区与编码参数，可用 MYSQL_URL 覆盖
+    username: ${MYSQL_USERNAME:root} # 数据库用户名，可用 MYSQL_USERNAME 覆盖
+    password: ${MYSQL_PASSWORD:root} # 数据库密码，可用 MYSQL_PASSWORD 覆盖
+    hikari: # HikariCP 连接池
+      minimum-idle: 2 # 连接池最小空闲连接数
+      maximum-pool-size: 10 # 连接池最大连接数
+      connection-timeout: 3000 # 获取连接超时时间（毫秒）
+  data: # Spring Boot 3 的 Redis 配置节点
+    redis: # Redis 连接信息，RedissonConfig 也读取此处
+      host: ${REDIS_HOST:127.0.0.1} # Redis 地址，可用 REDIS_HOST 覆盖
+      port: ${REDIS_PORT:6379} # Redis 端口，可用 REDIS_PORT 覆盖
+      password: ${REDIS_PASSWORD:} # Redis 密码，本地无密码时留空
+      database: 0 # 使用的库编号（0-15）
+      timeout: 3000ms # 命令执行超时时间
+      lettuce: # Lettuce 客户端配置
+        pool: # 连接池参数
+          max-active: 10 # 连接池最大连接数
+          max-idle: 10 # 连接池最大空闲连接数
+          min-idle: 1 # 连接池最小空闲连接数
+          max-wait: 1000ms # 获取连接的最大等待时间
+  cloud:
+    nacos:
+      server-addr: 127.0.0.1:8848 # Nacos服务器地址
+      username: nacos # Nacos用户名
+      password: nacos # Nacos密码
+      config:
+        username: nacos # Nacos用户名
+        password: nacos # Nacos密码
+        import-check:
+          enabled: false # 禁用导入检查
+  jackson: # JSON 序列化配置
+    default-property-inclusion: non_null # JSON 序列化时忽略 null 字段
+    time-zone: Asia/Shanghai # 时区，保证时间按东八区输出
+    date-format: yyyy-MM-dd HH:mm:ss # 日期序列化格式
+
+mybatis-plus: # MyBatis-Plus 配置
+  type-aliases-package: com.xyjs.entity # 实体类别名扫描包
+  mapper-locations: classpath*:/mapper/**/*.xml # Mapper XML 文件位置，新增 XML 时按此路径放置
+  configuration: # MyBatis 行为配置
+    map-underscore-to-camel-case: true # 下划线字段自动映射为驼峰属性（create_time -> createTime）
+
+logging: # 日志配置
+  level: # 日志级别
+    com.xyjs: debug # 本项目代码日志级别
+    com.xyjs.mapper: debug # Mapper 层日志级别，便于在控制台查看 SQL

@@ -1,0 +1,92 @@
+server:
+  # 服务端口，market 占用 9001，认证服务用 9002
+  port: ${SERVER_PORT:9003}
+
+spring:
+  application:
+    # 服务名，必须与 Feign 契约 @FeignClient(name = "user-service") 一致
+    name: task-service
+  datasource:
+    # MySQL 8 驱动
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 数据库连接串，含时区与编码参数，可用 MYSQL_URL 覆盖
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8}
+    # 数据库用户名，可用 MYSQL_USERNAME 覆盖
+    username: ${MYSQL_USERNAME:root}
+    # 数据库密码，可用 MYSQL_PASSWORD 覆盖
+    password: ${MYSQL_PASSWORD:root}
+    hikari:
+      # 连接池最小空闲连接数
+      minimum-idle: 2
+      # 连接池最大连接数
+      maximum-pool-size: 10
+      # 获取连接超时时间（毫秒）
+      connection-timeout: 3000
+  data:
+    # Spring Boot 3 的 Redis 配置节点，RedissonConfig 也读取此处
+    redis:
+      # Redis 地址，可用 REDIS_HOST 覆盖
+      host: ${REDIS_HOST:127.0.0.1}
+      # Redis 端口，可用 REDIS_PORT 覆盖
+      port: ${REDIS_PORT:6379}
+      # Redis 密码，本地无密码时留空
+      password: ${REDIS_PASSWORD:}
+      # 使用的库编号（0-15）
+      database: 0
+      # 命令执行超时时间
+      timeout: 3000ms
+      lettuce:
+        pool:
+          # 连接池最大连接数
+          max-active: 10
+          # 连接池最大空闲连接数
+          max-idle: 10
+          # 连接池最小空闲连接数
+          min-idle: 1
+          # 获取连接的最大等待时间
+          max-wait: 1000ms
+  cloud:
+    nacos:
+      server-addr: 127.0.0.1:8848 # Nacos服务器地址
+      username: nacos # Nacos用户名
+      password: nacos # Nacos密码
+      config:
+          username: nacos # Nacos用户名
+          password: nacos # Nacos密码
+          import-check:
+            enabled: false # 禁用导入检查
+    sentinel:
+      eager: true # 启动时立即初始化 Sentinel，便于 Dashboard 及时发现实例
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858} # Sentinel Dashboard 地址
+        port: ${SENTINEL_TRANSPORT_PORT:8721} # task 本地通信端口，避免与其他服务冲突
+    openfeign:
+      circuitbreaker:
+        enabled: false # 明确关闭 Spring Cloud CircuitBreaker，统一使用 Sentinel
+  jackson:
+    # JSON 序列化时忽略 null 字段
+    default-property-inclusion: non_null
+    # 时区，保证时间按东八区输出
+    time-zone: Asia/Shanghai
+    # 日期序列化格式
+    date-format: yyyy-MM-dd HH:mm:ss
+
+mybatis-plus:
+  # 实体类别名扫描包
+  type-aliases-package: com.xyjs.entity
+  # Mapper XML 文件位置，新增 XML 时按此路径放置
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    # 下划线字段自动映射为驼峰属性（create_time -> createTime）
+    map-underscore-to-camel-case: true
+
+logging:
+  level:
+    # 本项目代码日志级别
+    com.xyjs: debug
+    # Mapper 层日志级别，便于在控制台查看 SQL
+    com.xyjs.mapper: debug
+
+feign:
+  sentinel:
+    enabled: true # 启用 Sentinel 对 OpenFeign 的包装和熔断降级
