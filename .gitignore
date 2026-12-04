@@ -1,0 +1,75 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editors and IDEs
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*~
+
+# Java and Maven build output
+target/
+build/
+out/
+*.class
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+*.hprof
+
+# Eclipse / Spring Tool Suite metadata
+.apt_generated/
+.factorypath
+.classpath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+# Build tools and test artifacts
+node_modules/
+dist/
+.vite/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Logs and runtime files
+*.log
+*.pid
+logs/
+core
+core.*
+
+# Nginx runtime output
+Xyjs_web/nginx-1.18.0/logs/*
+!Xyjs_web/nginx-1.18.0/logs/.gitkeep
+Xyjs_web/nginx-1.18.0/temp/*
+!Xyjs_web/nginx-1.18.0/temp/.gitkeep
+Xyjs_web/nginx-1.18.0/nginx.exe
+Xyjs_web/nginx-1.18.0/docs/
+Xyjs_web/nginx-1.18.0/contrib/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+application-local.yml
+application-local.yaml
+application-local.properties
+application-*-local.yml
+application-*-local.yaml
+application-*-local.properties
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
+*.rej
