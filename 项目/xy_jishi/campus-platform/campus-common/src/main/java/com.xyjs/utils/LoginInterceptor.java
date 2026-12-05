@@ -15,7 +15,7 @@ import java.util.List;
  * 只有两类请求允许匿名访问：
  * 1. 登录注册入口、服务间内部调用等完全匿名接口；
  * 2. 精确指定的公开只读接口，且请求方法必须是 GET/HEAD。
- * 其余请求（包括 /upload 下的 GET 写操作）一律要求登录。
+ * 其余请求（包括上传和所有写操作）一律要求登录。
  */
 public class LoginInterceptor implements HandlerInterceptor {
 

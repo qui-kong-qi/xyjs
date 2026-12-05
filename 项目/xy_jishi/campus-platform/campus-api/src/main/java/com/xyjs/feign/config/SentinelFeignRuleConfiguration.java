@@ -33,7 +33,7 @@ public class SentinelFeignRuleConfiguration {
      */
     private static final String[] FEIGN_RESOURCES = {
             "GET:http://user-service/user/internal/{id}",
-            "GET:http://user-service/user/me",
+            "GET:http://user-service/user/internal/profile/{id}",
             "GET:http://user-service/user/info/{id}",
             "POST:http://user-service/user/info/internal/saveOrUpdate",
             "GET:http://market/follow/following"

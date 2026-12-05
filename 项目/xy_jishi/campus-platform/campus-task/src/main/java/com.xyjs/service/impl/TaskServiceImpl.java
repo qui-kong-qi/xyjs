@@ -20,6 +20,7 @@ import com.xyjs.utils.CacheClient;
 import com.xyjs.utils.RedisIdWorker;
 import com.xyjs.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -128,6 +129,7 @@ public class TaskServiceImpl implements ITaskService {
     /**
      * 查询当前用户关注的人发布的待领取任务。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result followedTasks(int page, int pageSize) {
         refreshTaskStates();

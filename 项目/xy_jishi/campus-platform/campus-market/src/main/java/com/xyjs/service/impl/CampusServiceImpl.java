@@ -19,6 +19,7 @@ import com.xyjs.service.ICampusService;
 import com.xyjs.service.IFollowService;
 import com.xyjs.utils.RedisIdWorker;
 import com.xyjs.utils.UserHolder;
+import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -118,6 +119,7 @@ public class CampusServiceImpl implements ICampusService {
      */
     // 状态：1 正常，0 已删除或下架
     // 分类编码：1打听、2投稿、3校园新闻、4宣传、5失物招领、6话题、7二手闲置
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result posts(int page, int pageSize, Integer category) {
         LambdaQueryWrapper<CampusPost> wrapper = new LambdaQueryWrapper<CampusPost>()
@@ -143,6 +145,7 @@ public class CampusServiceImpl implements ICampusService {
      * 点赞和热榜使用 ZSet 保存分数；
      * 关注动态同样用 ZSet 按帖子发布时间排序。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result followedPosts(int page, int pageSize) {
         Long userId = currentUserId();
@@ -195,6 +198,7 @@ public class CampusServiceImpl implements ICampusService {
     /**
      * 查询每日热榜，Redis ZSet 缺失时从 MySQL 按点赞和评论重建。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result hot(int limit) {
         int safeLimit = Math.min(Math.max(limit, 1), 20);
@@ -242,6 +246,7 @@ public class CampusServiceImpl implements ICampusService {
     /**
      * 查询当前用户发布的帖子。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result myPosts(int page, int pageSize) {
         Page<CampusPost> result = postMapper.selectPage(
@@ -258,6 +263,7 @@ public class CampusServiceImpl implements ICampusService {
     /**
      * 查询帖子详情和评论。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result detail(Long postId) {
         CampusPost post = postMapper.selectById(postId);
@@ -274,6 +280,7 @@ public class CampusServiceImpl implements ICampusService {
     /**
      * 发布帖子，写入 MySQL 后推送到粉丝关注动态。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result createPost(CampusPostCreateDTO request) {
@@ -316,6 +323,7 @@ public class CampusServiceImpl implements ICampusService {
      * Redis ZSet 的 member 是用户 ID，分数是点赞时间；
      * MySQL 的点赞数用于页面展示和热榜回源。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result toggleLike(Long postId) {
@@ -361,6 +369,7 @@ public class CampusServiceImpl implements ICampusService {
     /**
      * 新增评论并增加热榜分数。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result addComment(Long postId, CampusCommentCreateDTO request) {

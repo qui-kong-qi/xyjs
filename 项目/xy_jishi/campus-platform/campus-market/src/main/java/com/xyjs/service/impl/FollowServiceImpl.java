@@ -11,6 +11,7 @@ import com.xyjs.feign.UserFeignClient;
 import com.xyjs.mapper.FollowMapper;
 import com.xyjs.service.IFollowService;
 import com.xyjs.utils.UserHolder;
+import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     /**
      * 关注或取消关注，重复操作不会重复写入。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Result follow(Long targetUserId, Boolean isFollow) {
@@ -97,6 +99,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     /**
      * 查询当前用户关注的人，返回公开简介所需的头像、名称和城市。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result followingUsers() {
         List<Long> followingIds = followingIds(currentUserId());
@@ -106,10 +109,11 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     /**
      * 查询其他用户的公开资料，同时返回是否互关和共同关注。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result publicProfile(Long targetUserId) {
         Long userId = currentUserId();
-        UserProfileVO profile = userFeignClient.getMe(targetUserId).getData();
+        UserProfileVO profile = userFeignClient.getProfile(targetUserId).getData();
         if (profile == null) {
             return Result.fail("用户不存在");
         }
@@ -129,6 +133,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     /**
      * 查询当前用户与目标用户共同关注的人。
      */
+    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result commonFollows(Long targetUserId) {
         Long userId = currentUserId();
@@ -142,7 +147,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     public List<Long> followingIds(Long userId) {
         String key = FOLLOWING_KEY + userId;
         Set<String> cachedIds = stringRedisTemplate.opsForSet().members(key);
-        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(key)) && cachedIds != null) {
+        if (stringRedisTemplate.hasKey(key) && cachedIds != null) {
             return toLongList(cachedIds);
         }
 
@@ -206,7 +211,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     private List<UserProfileVO> buildUserSummaries(List<Long> userIds) {
         List<UserProfileVO> users = new ArrayList<>();
         for (Long userId : userIds) {
-            UserProfileVO profile = userFeignClient.getMe(userId).getData();
+            UserProfileVO profile = userFeignClient.getProfile(userId).getData();
             if (profile == null) {
                 continue;
             }

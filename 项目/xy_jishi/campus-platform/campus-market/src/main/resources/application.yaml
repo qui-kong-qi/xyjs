@@ -3,6 +3,10 @@ server: # Web 服务配置
 spring: # Spring Boot 核心配置
   application: # 应用信息
     name: market # 注册到 Nacos 的服务名
+  servlet:
+    multipart:
+      max-file-size: 5MB # 单张图片最大 5MB，与 UploadController 中的限制保持一致
+      max-request-size: 6MB # 每个上传请求最大 6MB
   datasource: # 数据源配置
     driver-class-name: com.mysql.cj.jdbc.Driver # MySQL 8 驱动
     url: jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true # 数据库连接串，关闭 SSL 并允许公钥认证
@@ -50,4 +54,5 @@ feign:
     enabled: true # 启用 Sentinel 对 OpenFeign 的包装和熔断降级
 
 xyjs: # 项目自定义配置
-  upload-dir: ${XYJS_UPLOAD_DIR:D:/AiFile/Project Experience/Xyjs/Xyjs_web/nginx-1.18.0/html/hmdp/imgs} # 图片上传目录，可用环境变量 XYJS_UPLOAD_DIR 覆盖
+  upload-dir: ${XYJS_UPLOAD_DIR:D:/AiFile/JL_02/Xyjs/Xyjs_web/nginx-1.18.0/html/hmdp/imgs} # 当前 JL_02 前端图片目录，可用环境变量覆盖
+  upload-max-files-per-user: ${XYJS_UPLOAD_MAX_FILES_PER_USER:200} # 每个用户最多保留的图片数量

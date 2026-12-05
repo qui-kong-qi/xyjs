@@ -56,9 +56,17 @@ public class UserController {
 
     /** 查询当前登录用户资料 */
     @GetMapping("/me")
-    public Result me(){
+    public Result<UserProfileVO> me(){
         UserDTO userDTO = UserHolder.getUser();
         return Result.ok(userService.getProfile(userDTO.getId()));
+    }
+    @GetMapping("/internal/profile/{id:\\d+}")
+    public Result<UserProfileVO> getProfileInternal(@PathVariable("id") Long id){
+        UserProfileVO profile = userService.getProfile(id);
+        if (profile == null) {
+            return Result.fail("用户不存在");
+        }
+        return Result.ok(profile);
     }
 
     /**

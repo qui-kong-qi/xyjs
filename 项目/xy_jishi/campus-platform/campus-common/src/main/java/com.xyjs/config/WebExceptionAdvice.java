@@ -3,6 +3,7 @@ package com.xyjs.config;
 import com.xyjs.dto.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -32,5 +33,15 @@ public class WebExceptionAdvice {
     public Result handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         log.warn("参数类型不匹配，name={}, value={}", e.getName(), e.getValue());
         return Result.fail("请求参数类型错误：" + e.getName());
+    }
+
+    /**
+     * 上传内容超过 Spring Multipart 限制时返回 413，而不是笼统的 500。
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+    public Result handleMaxUploadSize(MaxUploadSizeExceededException e) {
+        log.warn("上传文件超过大小限制：{}", e.getMessage());
+        return Result.fail("上传文件过大");
     }
 }

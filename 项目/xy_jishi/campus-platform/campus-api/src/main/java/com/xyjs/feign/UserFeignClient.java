@@ -25,8 +25,8 @@ public interface UserFeignClient {
      */
     @GetMapping("/user/internal/{id}")
     Result<UserDTO> getUser(@PathVariable("id")Long id);
-    @GetMapping("/user/me")
-    Result<UserProfileVO> getMe(@RequestParam("id") Long id);
+    @GetMapping("/user/internal/profile/{id}")
+    Result<UserProfileVO> getProfile(@PathVariable("id") Long id);
     @GetMapping("/user/info/{id}")
     Result<UserInfo> getInfoById(@PathVariable("id")Long id);
     @PostMapping("/user/info/internal/saveOrUpdate")

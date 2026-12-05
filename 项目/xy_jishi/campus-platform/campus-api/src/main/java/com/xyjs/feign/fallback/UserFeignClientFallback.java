@@ -24,10 +24,12 @@ public class UserFeignClientFallback implements UserFeignClient {
     }
 
     @Override
-    public Result<UserProfileVO> getMe(Long id) {
-        log.error("调用用户服务失败：getMe, id={}", id);
+    public Result<UserProfileVO> getProfile(Long id) {
+        log.error("调用用户服务失败：getProfile, id={}", id);
         return Result.fail(USER_SERVICE_UNAVAILABLE);
     }
+
+
 
     @Override
     public Result<UserInfo> getInfoById(Long id) {
