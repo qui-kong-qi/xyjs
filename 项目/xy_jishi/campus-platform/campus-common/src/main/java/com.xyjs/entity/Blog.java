@@ -72,6 +72,13 @@ public class Blog implements Serializable {
     private String content;
 
     /**
+     * 幂等键
+     */
+    //表字段名
+    @TableField("idempotency_key")
+    private String idempotentKey;
+
+    /**
      * 点赞数量
      */
     private Integer liked;

@@ -2,6 +2,7 @@ package com.xyjs.controller;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.xyjs.dto.BlogCommentCreateDTO;
 import com.xyjs.dto.Result;
 import com.xyjs.dto.UserDTO;
 import com.xyjs.entity.Blog;
@@ -36,8 +37,10 @@ public class BlogController {
 
     // 发布探店笔记
     @PostMapping
-    public Result saveBlog(@RequestBody Blog blog) {
-        return blogService.saveBlog(blog);
+    public Result saveBlog(@RequestBody Blog blog,
+                           @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey)
+            throws InterruptedException {
+        return blogService.saveBlog(blog, idempotencyKey);
     }
 
     // 点赞笔记
@@ -117,7 +120,7 @@ public class BlogController {
      * 新增探店笔记评论。
      */
     @PostMapping("/{id}/comments")
-    public Result addBlogComment(@PathVariable Long id, @RequestBody com.xyjs.dto.BlogCommentCreateDTO request) {
+    public Result addBlogComment(@PathVariable Long id, @RequestBody BlogCommentCreateDTO request) {
         return blogCommentsService.addComment(id, request);
     }
 }

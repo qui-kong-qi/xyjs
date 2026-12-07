@@ -10,6 +10,12 @@ public class RedisConstants {
     // 登录用户 token
     public static final String LOGIN_USER_KEY = "login:token:";
     public static final Long LOGIN_USER_TTL = 36000L;
+    // 发帖幂等：保存“幂等键 -> 帖子 ID”，重复请求直接返回同一篇帖子
+    public static final String POST_FORUM_IDEMPOTENCY_KEY = "idempotency:forum:post:";
+    public static final Long POST_IDEMPOTENCY_TTL = 10L;
+    public static final String POST_BLOG_IDEMPOTENCY_KEY = "idempotent:blog:post";
+    //帖子发布锁
+    public static final String BLOG_IDEMPOTENT_LOCK_KEY = "lock:blog:idempotent:";
 
     // 空值缓存 TTL（防穿透）
     public static final Long CACHE_NULL_TTL = 2L;

@@ -22,7 +22,7 @@ public interface IBlogService extends IService<Blog> {
 
     Result queryBlogLikes(Long id);
 
-    Result saveBlog(Blog blog);
+    Result saveBlog(Blog blog, String idempotentKey) throws InterruptedException;
 
     Result queryBlogOfFollow(Long lastId, Integer offset);
 

@@ -13,9 +13,12 @@ import com.xyjs.mapper.BlogMapper;
 import com.xyjs.service.IBlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.xyjs.service.IFollowService;
+
 import com.xyjs.utils.SystemConstants;
 import com.xyjs.utils.UserHolder;
 import org.apache.seata.spring.annotation.GlobalTransactional;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 
 
@@ -24,9 +27,14 @@ import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+import static com.xyjs.utils.RedisConstants.BLOG_IDEMPOTENT_LOCK_KEY;
+import static com.xyjs.utils.RedisConstants.POST_BLOG_IDEMPOTENCY_KEY;
 
 /**
  * <p>
@@ -44,6 +52,10 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private IFollowService followService;
     @Autowired
     private UserFeignClient userFeignClient;
+    @Autowired
+    private BlogMapper blogMapper;
+    @Autowired
+    private RedissonClient redissonClient;
 
     @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
@@ -142,25 +154,63 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
     //发布探店笔记
     @Override
-    public Result saveBlog(Blog blog) {
+    public Result saveBlog(Blog blog, String idempotencyKey) throws InterruptedException {
         //获取当前用户id
         Long userId = UserHolder.getUser().getId();
-        blog.setUserId(userId);
-        //保存探店笔记
-        boolean save = save(blog);
-        if (!save) {
-            return Result.fail("保存失败");
+        // 验证幂等键格式
+        if (StrUtil.isBlank(idempotencyKey) || !idempotencyKey.trim().matches("[A-Za-z0-9_-]{1,128}")) {
+            return Result.fail("幂等键格式错误");
         }
-        //保存成功，查询当前用户粉丝id
-        List<Follow> fans = followService.query().eq("follow_user_id", userId).list();
-        //推送到粉丝收件箱
-        for (Follow follow : fans) {
-            //获取粉丝id
-            Long fanId = follow.getUserId();
-            String key = "feed:" + fanId;
-            stringRedisTemplate.opsForZSet().add(key, blog.getId().toString(), System.currentTimeMillis());
+        String cacheKey = POST_BLOG_IDEMPOTENCY_KEY + userId + ":" + idempotencyKey.trim();
+        String cachedBlogId = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (cachedBlogId != null) {
+            if(this.getById(Long.valueOf(cachedBlogId)) != null){
+                //cachedBlogId 不为空，说明笔记已存在，直接返回缓存中的笔记
+                return Result.ok(this.getById(Long.valueOf(cachedBlogId)));
+            }
+            //删除缓存
+            stringRedisTemplate.delete(cacheKey);
+
         }
-        return Result.ok(blog.getId());
+        String lockKey = BLOG_IDEMPOTENT_LOCK_KEY + userId + ":" + idempotencyKey;
+        RLock lock = redissonClient.getLock(lockKey);
+        boolean isLocked = lock.tryLock(3,TimeUnit.SECONDS);
+        if (!isLocked) {
+            return Result.fail("请求处理中，请勿重复发布");
+        }
+        try {
+            String again = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (again != null) {
+                Blog cached = this.getById(Long.valueOf(again));
+                if (cached != null) {
+                    return Result.ok(cached);
+                }
+            }
+            blog.setUserId(userId);
+            blog.setIdempotentKey(idempotencyKey);
+            //保存探店笔记
+            boolean save = save(blog);
+            if (!save) {
+                return Result.fail("保存失败");
+            }
+            //
+            //保存成功，查询当前用户粉丝id
+            List<Follow> fans = followService.query().eq("follow_user_id", userId).list();
+            //推送到粉丝收件箱
+            for (Follow follow : fans) {
+                //获取粉丝id
+                Long fanId = follow.getUserId();
+                String key = "feed:" + fanId;
+                stringRedisTemplate.opsForZSet().add(key, blog.getId().toString(), System.currentTimeMillis());
+                //回填幂等结果
+                stringRedisTemplate.opsForValue().set(cacheKey,blog.getUserId().toString(),30,TimeUnit.SECONDS);
+            }
+            return Result.ok(blog.getId());
+        } finally {
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
+        }
     }
 
     //查询关注的用户博客

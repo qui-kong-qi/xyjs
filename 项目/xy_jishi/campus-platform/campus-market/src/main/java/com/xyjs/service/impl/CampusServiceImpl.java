@@ -39,10 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import static com.xyjs.utils.RedisConstants.FORUM_FOLLOW_FEED_KEY;
-import static com.xyjs.utils.RedisConstants.FORUM_HOT_KEY;
-import static com.xyjs.utils.RedisConstants.FORUM_HOT_TTL;
-import static com.xyjs.utils.RedisConstants.FORUM_LIKED_KEY;
+import static com.xyjs.utils.RedisConstants.*;
 
 /**
  * 校园论坛服务。
@@ -283,38 +280,81 @@ public class CampusServiceImpl implements ICampusService {
     @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result createPost(CampusPostCreateDTO request) {
-        if (request == null
-                || !StringUtils.hasText(request.getTitle())
-                || !StringUtils.hasText(request.getContent())) {
-            return Result.fail("标题和内容不能为空");
-        }
-        Integer category = request.getCategory() == null ? 6 : request.getCategory();
-        if (!CATEGORIES.containsKey(category)) {
-            return Result.fail("不支持的内容分类");
-        }
+    public Result createPost(CampusPostCreateDTO request, String idempotencyKey) {
+        Long userId = currentUserId();
+        // 幂等键缓存的键
+        String cacheKey = null;
 
-        LocalDateTime now = LocalDateTime.now();
-        CampusPost post = new CampusPost()
-                .setId(redisIdWorker.nextId("forum:post"))
-                .setUserId(currentUserId())
-                .setCategory(category)
-                .setTitle(request.getTitle().trim())
-                .setContent(request.getContent().trim())
-                .setImages(cleanImages(request.getImages()))
-                .setLikeCount(0)
-                .setCommentCount(0)
-                .setStatus(1)
-                .setCreateTime(now)
-                .setUpdateTime(now);
-        postMapper.insert(post);
+        // 只有前端主动传入幂等键时才启用，旧请求仍然可以正常发帖。
+        if (StringUtils.hasText(idempotencyKey)) {
+            // 幂等键去空格并验证格式
+            String key = idempotencyKey.trim();
+            if (!key.matches("[A-Za-z0-9_-]{1,128}")) {
+                return Result.fail("幂等键格式错误");
+            }
 
-        String key = FORUM_FOLLOW_FEED_KEY + post.getUserId();
-        long publishTime = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        pushPostToFollowers(post.getUserId(), post.getId(), publishTime);
-        addHotScore(todayHotKey(), post.getId(), postHotScore(post));
-        fillPostView(post);
-        return Result.ok(post);
+            cacheKey = POST_FORUM_IDEMPOTENCY_KEY + userId + ":" + key;
+            String cachedPostId = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (cachedPostId != null) {
+                CampusPost cachedPost = postMapper.selectById(Long.valueOf(cachedPostId));
+                if (cachedPost != null && Integer.valueOf(1).equals(cachedPost.getStatus())) {
+                    fillPostView(cachedPost);
+                    return Result.ok(cachedPost);
+                }
+                // 帖子已不存在时删除旧结果，允许这个幂等键重新执行。
+                stringRedisTemplate.delete(cacheKey);
+            }
+
+            // 处理标记防止两个相同请求几乎同时进入业务创建。
+            Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
+                    cacheKey + ":lock", "1", 1L, TimeUnit.MINUTES);
+            if (!Boolean.TRUE.equals(locked)) {
+                return Result.fail("请求正在处理中，请勿重复提交");
+            }
+        }
+        try {
+            if (request == null
+                    || !StringUtils.hasText(request.getTitle())
+                    || !StringUtils.hasText(request.getContent())) {
+                return Result.fail("标题和内容不能为空");
+            }
+            Integer category = request.getCategory() == null ? 6 : request.getCategory();
+            if (!CATEGORIES.containsKey(category)) {
+                return Result.fail("不支持的内容分类");
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            CampusPost post = new CampusPost()
+                    .setId(redisIdWorker.nextId("forum:post"))
+                    .setUserId(userId)
+                    .setCategory(category)
+                    .setTitle(request.getTitle().trim())
+                    .setContent(request.getContent().trim())
+                    .setImages(cleanImages(request.getImages()))
+                    .setLikeCount(0)
+                    .setCommentCount(0)
+                    .setStatus(1)
+                    .setCreateTime(now)
+                    .setUpdateTime(now);
+            postMapper.insert(post);
+
+            String key = FORUM_FOLLOW_FEED_KEY + post.getUserId();
+            long publishTime = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            pushPostToFollowers(post.getUserId(), post.getId(), publishTime);
+            addHotScore(todayHotKey(), post.getId(), postHotScore(post));
+            fillPostView(post);
+
+            if (cacheKey != null) {
+                // 只缓存帖子 ID，重复请求会重新查询同一篇帖子，避免缓存整段 JSON。
+                stringRedisTemplate.opsForValue().set(
+                        cacheKey, post.getId().toString(), POST_IDEMPOTENCY_TTL, TimeUnit.MINUTES);
+            }
+            return Result.ok(post);
+        } finally {
+            if (cacheKey != null) {
+                stringRedisTemplate.delete(cacheKey + ":lock");
+            }
+        }
     }
 
     /**

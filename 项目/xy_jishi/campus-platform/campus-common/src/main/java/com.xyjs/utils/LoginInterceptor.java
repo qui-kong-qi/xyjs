@@ -28,6 +28,7 @@ public class LoginInterceptor implements HandlerInterceptor {
             "/user/register",
             "/user/internal/**",
             "/user/info/internal/**",
+            "/follow/internal/**",
             "/favicon.ico",
             "/error"
     );

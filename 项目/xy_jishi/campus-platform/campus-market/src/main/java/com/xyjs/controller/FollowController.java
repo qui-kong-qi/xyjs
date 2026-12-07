@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-
+import java.util.List;
 
 /**
  * 用户关注与公开主页接口。
@@ -38,6 +38,12 @@ public class FollowController {
     @GetMapping("/following")
     public Result followingUsers() {
         return followService.followingUsers();
+    }
+
+    /** 供任务服务内部查询指定用户的关注 ID 列表，服务间调用无需登录态 */
+    @GetMapping("/internal/following/{id}")
+    public Result<List<Long>> followingIds(@PathVariable("id") Long userId) {
+        return Result.ok(followService.followingIds(userId));
     }
 
     /** 查询目标用户公开资料、互关状态和共同关注 */

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -79,10 +80,13 @@ public class CampusController {
 
     /**
      * 发布校园论坛帖子。
+     * Idempotency-Key 用来识别同一次提交，网络重试不会创建两条帖子。
      */
     @PostMapping("/post")
-    public Result createPost(@RequestBody CampusPostCreateDTO request) {
-        return campusService.createPost(request);
+    public Result createPost(
+            @RequestBody CampusPostCreateDTO request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return campusService.createPost(request, idempotencyKey);
     }
 
     /**

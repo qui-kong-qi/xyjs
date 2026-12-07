@@ -42,7 +42,7 @@ public interface ICampusService {
     /**
      * 发布帖子并推送到粉丝动态
      */
-    Result createPost(CampusPostCreateDTO request);
+    Result createPost(CampusPostCreateDTO request, String idempotencyKey);
 
     /**
      * 点赞或取消点赞

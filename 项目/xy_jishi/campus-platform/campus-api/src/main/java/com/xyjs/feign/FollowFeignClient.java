@@ -4,7 +4,7 @@ import com.xyjs.dto.Result;
 import com.xyjs.feign.fallback.FollowFeignClientFallback;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.List;
 
@@ -16,8 +16,9 @@ import java.util.List;
 )
 public interface FollowFeignClient {
 
-    @GetMapping("/follow/following")
-    Result<List<Long>> getFollowingId(@RequestParam("id") long userId);
+    /** 内部接口，已在 LoginInterceptor 白名单中排除登录校验 */
+    @GetMapping("/follow/internal/following/{id}")
+    Result<List<Long>> getFollowingId(@PathVariable("id") long userId);
 
 
 }

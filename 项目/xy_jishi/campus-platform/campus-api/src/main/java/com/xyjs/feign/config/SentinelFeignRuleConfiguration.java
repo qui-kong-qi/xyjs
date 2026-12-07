@@ -36,7 +36,7 @@ public class SentinelFeignRuleConfiguration {
             "GET:http://user-service/user/internal/profile/{id}",
             "GET:http://user-service/user/info/{id}",
             "POST:http://user-service/user/info/internal/saveOrUpdate",
-            "GET:http://market/follow/following"
+            "GET:http://market/follow/internal/following/{id}"
     };
 
     @PostConstruct

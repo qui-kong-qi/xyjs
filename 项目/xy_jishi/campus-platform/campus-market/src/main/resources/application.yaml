@@ -11,15 +11,18 @@ spring: # Spring Boot 核心配置
     driver-class-name: com.mysql.cj.jdbc.Driver # MySQL 8 驱动
     url: jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true # 数据库连接串，关闭 SSL 并允许公钥认证
     username: root # 数据库用户名
-    password: ${MYSQL_PASSWORD}
+    password: ${MYSQL_PASSWORD:root}
   cloud:
     nacos:
-      server-addr: 127.0.0.1:8848 # Nacos服务器地址
-      username: nacos # Nacos用户名
-      password: ${NACOS_PASSWORD}
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848} # Nacos服务器地址，可用 NACOS_SERVER_ADDR 覆盖
+      # 服务注册（discovery）使用的凭证必须放在 discovery 节点下
+      discovery:
+        username: ${NACOS_USERNAME:nacos} # Nacos用户名，未设置环境变量时默认 nacos
+        password: ${NACOS_PASSWORD:nacos} # Nacos密码，未设置环境变量时默认 nacos
+        namespace: ${NACOS_NAMESPACE:} # 命名空间填 ID（不是名称），留空为 public
       config:
-        username: nacos # Nacos用户名
-        password: ${NACOS_PASSWORD}
+        username: ${NACOS_USERNAME:nacos} # 配置中心用户名
+        password: ${NACOS_PASSWORD:nacos} # 配置中心密码
         import-check:
           enabled: false # 禁用导入检查
     sentinel:
@@ -52,6 +55,19 @@ logging: # 日志配置
 feign:
   sentinel:
     enabled: true # 启用 Sentinel 对 OpenFeign 的包装和熔断降级
+seata: # Seata 分布式事务（版本随 spring-cloud-starter-alibaba-seata 为 2.1.0）
+  enabled: true # 开启 Seata，@GlobalTransactional 才会生效
+  application-id: ${spring.application.name} # 与注册的服务名保持一致
+  tx-service-group: default_tx_group # 事务分组，需与 vgroup-mapping 的 key 一致
+  enable-auto-data-source-proxy: true # 自动代理 DataSource，AT 模式必需
+  data-source-proxy-mode: AT # 代理模式
+  registry: # 注册中心，本地直连 TC 用 file 即可
+    type: file
+  service: # TC（seata-server）地址映射
+    vgroup-mapping:
+      default_tx_group: default
+    grouplist:
+      default: 127.0.0.1:8091 # seata-server 默认端口
 
 xyjs: # 项目自定义配置
   upload-dir: ${XYJS_UPLOAD_DIR:D:/AiFile/JL_02/Xyjs/Xyjs_web/nginx-1.18.0/html/hmdp/imgs} # 当前 JL_02 前端图片目录，可用环境变量覆盖

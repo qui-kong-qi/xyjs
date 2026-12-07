@@ -7,10 +7,10 @@ spring:
     nacos:
       server-addr: 127.0.0.1:8848 # Nacos服务器地址
       username: nacos # Nacos用户名
-      password: ${NACOS_PASSWORD}
+      password: ${NACOS_PASSWORD:nacos}
       config:
         username: nacos # Nacos用户名
-        password: ${NACOS_PASSWORD}
+        password: ${NACOS_PASSWORD:nacos}
         import-check:
           enabled: false # 禁用导入检查
 

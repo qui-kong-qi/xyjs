@@ -85,7 +85,8 @@
   async function request(path, options = {}) {
     const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
     if (state.token) headers.authorization = state.token;
-    if (options.method && options.method !== "GET") {
+    // 调用方可以传入固定的 Idempotency-Key；没有传时才自动生成。
+    if (options.method && options.method !== "GET" && !headers["Idempotency-Key"]) {
       headers["Idempotency-Key"] = createIdempotencyKey();
     }
     const response = await fetch(`${API}${path}`, { ...options, headers });
@@ -360,11 +361,19 @@
   async function createPost(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    const submitButton = form.querySelector("button[type='submit']");
+    const idempotencyKey = form.dataset.idempotencyKey || createIdempotencyKey();
+    form.dataset.idempotencyKey = idempotencyKey;
     const data = Object.fromEntries(new FormData(form).entries());
     data.category = Number(data.category);
     data.images = [data.images, ...state.pendingPostImages].filter(Boolean).join(",");
+    if (submitButton) submitButton.disabled = true;
     try {
-      await request("/campus/post", { method: "POST", body: JSON.stringify(data) });
+      await request("/campus/post", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify(data)
+      });
       form.reset();
       state.pendingPostImages = [];
       $("#postImagePreview").innerHTML = "";
@@ -375,6 +384,8 @@
       showToast("校园内容已发布");
     } catch (error) {
       showToast(error.message);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
     }
   }
 
@@ -846,7 +857,9 @@
 
   function openReviewModal() {
     state.pendingReviewImages = [];
-    $("#reviewForm").reset();
+    const form = $("#reviewForm");
+    form.reset();
+    form.dataset.idempotencyKey = createIdempotencyKey();
     $("#reviewImagePreview").innerHTML = "";
     $("#reviewImageUploadHint").textContent = "最多 9 张";
     reviewModalBackdrop.classList.remove("hidden");
@@ -868,16 +881,26 @@
     event.preventDefault();
     if (!state.currentShop) return;
     const form = event.currentTarget;
+    const submitButton = form.querySelector("button[type='submit']");
+    const idempotencyKey = form.dataset.idempotencyKey || createIdempotencyKey();
+    form.dataset.idempotencyKey = idempotencyKey;
     const data = Object.fromEntries(new FormData(form).entries());
     data.shopId = state.currentShop.id;
     data.images = state.pendingReviewImages.join(",");
+    if (submitButton) submitButton.disabled = true;
     try {
-      await request("/blog", { method: "POST", body: JSON.stringify(data) });
+      await request("/blog", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify(data)
+      });
       closeReviewModal();
       showToast("探店笔记已发布");
       await openShop(state.currentShop.id);
     } catch (error) {
       showToast(error.message);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
     }
   }
 
@@ -1029,6 +1052,7 @@
   }
 
   function openPostModal() {
+    $("#postForm").dataset.idempotencyKey = createIdempotencyKey();
     postModalBackdrop.classList.remove("hidden");
   }
 

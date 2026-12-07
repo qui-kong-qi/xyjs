@@ -129,7 +129,6 @@ public class TaskServiceImpl implements ITaskService {
     /**
      * 查询当前用户关注的人发布的待领取任务。
      */
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result followedTasks(int page, int pageSize) {
         refreshTaskStates();
