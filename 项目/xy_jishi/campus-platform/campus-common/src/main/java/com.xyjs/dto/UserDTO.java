@@ -13,4 +13,5 @@ public class UserDTO  {
     private String nickName;
     // 头像
     private String icon;
+
 }

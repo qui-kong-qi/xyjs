@@ -590,12 +590,22 @@
     }
   }
 
-  async function seckillVoucher(voucherId) {
+  async function seckillVoucher(voucherId, button) {
+    const idempotencyKey = button?.dataset.idempotencyKey || createIdempotencyKey();
+    if (button) {
+      button.dataset.idempotencyKey = idempotencyKey;
+      button.disabled = true;
+    }
     try {
-      const payload = await request(`/voucher-order/seckill/${voucherId}`, { method: "POST" });
+      const payload = await request(`/voucher-order/seckill/${voucherId}`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey }
+      });
       showToast(`抢购成功，订单号：${payload.data}`);
     } catch (error) {
       showToast(error.message);
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
@@ -737,13 +747,24 @@
     }
   }
 
-  async function claimFollowedTask(taskId) {
+  async function claimFollowedTask(taskId, button) {
+    const idempotencyKey = button?.dataset.idempotencyKey || createIdempotencyKey();
+    if (button) {
+      button.dataset.idempotencyKey = idempotencyKey;
+      button.disabled = true;
+    }
     try {
-      await request(`/task/${taskId}/claim`, { method: "POST", body: JSON.stringify({}) });
+      await request(`/task/${taskId}/claim`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({})
+      });
       showToast("任务领取成功");
       await Promise.all([loadProfile(), loadTasks()]);
     } catch (error) {
       showToast(error.message);
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
@@ -980,14 +1001,20 @@
       </section>`;
   }
 
-  async function executeAction(action) {
+  async function executeAction(action, button) {
     const task = state.currentTask;
     const config = actionMap[action];
     if (!task || !config) return;
     if (action === "CANCEL" && !window.confirm("取消后任务会重新回到任务大厅，确认取消吗？")) return;
+    const idempotencyKey = button?.dataset.idempotencyKey || createIdempotencyKey();
+    if (button) {
+      button.dataset.idempotencyKey = idempotencyKey;
+      button.disabled = true;
+    }
     try {
       const payload = await request(`/task/${task.id}/${config.path}`, {
         method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
         body: JSON.stringify({})
       });
       state.currentTask = payload.data;
@@ -999,25 +1026,38 @@
       if (/状态|刷新|领取/.test(error.message)) {
         await openTask(task.id);
       }
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
   async function createTask(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    const submitButton = form.querySelector("button[type='submit']");
+    const idempotencyKey = form.dataset.idempotencyKey || createIdempotencyKey();
+    form.dataset.idempotencyKey = idempotencyKey;
     const data = Object.fromEntries(new FormData(form).entries());
     if (data.deadline) data.deadline = `${data.deadline}:00`;
     data.reward = Number(data.reward);
     data.durationMinutes = Number(data.durationMinutes);
+    if (submitButton) submitButton.disabled = true;
     try {
-      await request("/task", { method: "POST", body: JSON.stringify(data) });
+      await request("/task", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify(data)
+      });
       form.reset();
+      delete form.dataset.idempotencyKey;
       closeModal();
       showToast("任务已发布");
       state.page = 1;
       await Promise.all([loadTasks(), loadMine()]);
     } catch (error) {
       showToast(error.message);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
     }
   }
 
@@ -1039,6 +1079,7 @@
     const date = new Date(Date.now() + 24 * 60 * 60 * 1000);
     deadline.min = toLocalInputValue(new Date());
     deadline.value = toLocalInputValue(date);
+    $("#createForm").dataset.idempotencyKey = createIdempotencyKey();
     modalBackdrop.classList.remove("hidden");
   }
 
@@ -1146,7 +1187,7 @@
       }
       const claimFollowed = event.target.closest("[data-claim-followed-task]");
       if (claimFollowed) {
-        claimFollowedTask(claimFollowed.dataset.claimFollowedTask);
+        claimFollowedTask(claimFollowed.dataset.claimFollowedTask, claimFollowed);
         return;
       }
       const like = event.target.closest("[data-like-post]");
@@ -1194,7 +1235,7 @@
       }
       const voucher = event.target.closest("[data-seckill-voucher]");
       if (voucher) {
-        seckillVoucher(voucher.dataset.seckillVoucher);
+        seckillVoucher(voucher.dataset.seckillVoucher, voucher);
         return;
       }
       const openReview = event.target.closest("[data-open-review]");
@@ -1214,7 +1255,7 @@
       }
       const action = event.target.closest("[data-task-action]");
       if (action) {
-        executeAction(action.dataset.taskAction);
+        executeAction(action.dataset.taskAction, action);
         return;
       }
       const card = event.target.closest(".task-card");

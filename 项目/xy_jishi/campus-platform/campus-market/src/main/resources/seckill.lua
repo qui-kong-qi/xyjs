@@ -10,25 +10,40 @@ local voucherId = ARGV[1]
 local userId = ARGV[2]
 --订单id
 local orderId = ARGV[3]
+--幂等键
+local idempotencyKey = ARGV[4]
+
 
 --设置key
 --库存key
 local stockKey = 'seckill:stock:' .. voucherId
 --订单key
 local orderKey = 'seckill:order:' .. voucherId
+--幂等键缓存key（与 Java 端 POST_VOUCHER_IDEMPOTENCY_KEY 对齐）
+local idempotencyCacheKey = 'idempotency:voucher:post:' .. userId .. ':' .. idempotencyKey
 --脚本业务
---判断库存是否充足
+--1. 优先判重幂等键，保证异步落库窗口期内重试也能拿到原订单号
+if idempotencyKey ~= nil and idempotencyKey ~= '' then
+    local cachedOrderId = redis.call('get', idempotencyCacheKey)
+    if cachedOrderId then
+        return 'IDEMPOTENT:' .. cachedOrderId
+    end
+end
+--2. 判断库存是否充足
 local stock = tonumber(redis.call('get', stockKey))
 if stock == nil or stock <= 0 then
-    return 1
+    return '1'
 end
-if(redis.call('sismember',orderKey,userId)==1) then
-    return 2
+--3. 判断一人一单
+if (redis.call('sismember', orderKey, userId) == 1) then
+    return '2'
 end
---不存在扣减库存
-redis.call('incrby',stockKey,-1)
---添加订单
-redis.call('sadd',orderKey,userId)
-redis.call('xadd','stream.orders:','*','voucherId', voucherId,'userId', userId, 'id', orderId)
-return 0
+--4. 扣减库存、记录下单用户、入队 Stream 并原子写入幂等缓存（15 分钟）
+redis.call('incrby', stockKey, -1)
+redis.call('sadd', orderKey, userId)
+redis.call('xadd', 'stream.orders:', '*', 'voucherId', voucherId, 'userId', userId, 'id', orderId, 'idempotencyKey', idempotencyKey)
+if idempotencyKey ~= nil and idempotencyKey ~= '' then
+    redis.call('set', idempotencyCacheKey, orderId, 'EX', 900)
+end
+return '0'
 

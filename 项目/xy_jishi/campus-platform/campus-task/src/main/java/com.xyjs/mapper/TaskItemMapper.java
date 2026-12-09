@@ -25,6 +25,12 @@ public interface TaskItemMapper {
     TaskItem selectTaskById(Long id);
 
     /**
+     * 根据发布人和幂等键查询任务（唯一键冲突兜底）
+     */
+    TaskItem selectTaskByPublisherAndIdempotencyKey(@Param("publisherId") Long publisherId,
+                                                    @Param("idempotencyKey") String idempotencyKey);
+
+    /**
      * 查询全部待领取任务
      */
     List<TaskItem> selectWaitingTasks(@Param("status") Integer status);

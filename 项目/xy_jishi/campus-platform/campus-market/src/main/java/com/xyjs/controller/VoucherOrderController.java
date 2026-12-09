@@ -3,10 +3,7 @@ package com.xyjs.controller;
 
 import com.xyjs.dto.Result;
 import com.xyjs.service.IVoucherOrderService;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
 
@@ -25,8 +22,9 @@ public class VoucherOrderController {
     private IVoucherOrderService voucherOrderService;
     // 秒杀优惠券下单
     @PostMapping("seckill/{id}")
-    public Result seckillVoucher(@PathVariable("id") Long voucherId) {
+    public Result seckillVoucher(@PathVariable("id") Long voucherId,
+                                 @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
 
-        return voucherOrderService.seckillVoucher(voucherId);
+        return voucherOrderService.seckillVoucher(voucherId, idempotencyKey);
     }
 }

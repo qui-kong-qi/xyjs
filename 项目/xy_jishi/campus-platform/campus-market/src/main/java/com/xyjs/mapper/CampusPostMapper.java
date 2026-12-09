@@ -9,4 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
  */
 @Mapper
 public interface CampusPostMapper extends BaseMapper<CampusPost> {
+
+
+    CampusPost selectByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
 }

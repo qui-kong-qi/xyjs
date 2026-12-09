@@ -1271,12 +1271,14 @@ CREATE TABLE `tb_voucher_order`  (
   `voucher_id` bigint(20) UNSIGNED NOT NULL COMMENT '购买的代金券id',
   `pay_type` tinyint(1) UNSIGNED NOT NULL DEFAULT 1 COMMENT '支付方式 1：余额支付；2：支付宝；3：微信',
   `status` tinyint(1) UNSIGNED NOT NULL DEFAULT 1 COMMENT '订单状态，1：未支付；2：已支付；3：已核销；4：已取消；5：退款中；6：已退款',
+  `idempotency_key` varchar(128) DEFAULT NULL COMMENT '下单幂等键',
   `create_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '下单时间',
   `pay_time` timestamp NULL DEFAULT NULL COMMENT '支付时间',
   `use_time` timestamp NULL DEFAULT NULL COMMENT '核销时间',
   `refund_time` timestamp NULL DEFAULT NULL COMMENT '退款时间',
   `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (`id`) USING BTREE
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_voucher_order_user_idempotency` (`user_id`, `idempotency_key`)
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
 
 -- ----------------------------
@@ -1295,13 +1297,15 @@ CREATE TABLE IF NOT EXISTS `tb_task` (
   `reward` decimal(10,2) NOT NULL DEFAULT 0.00 COMMENT '报酬',
   `location` varchar(255) DEFAULT NULL COMMENT '任务地点',
   `status` tinyint NOT NULL DEFAULT 0 COMMENT '任务状态：0待领取，1进行中，2已完成，3已取消，4核验中',
+  `idempotency_key` varchar(128) DEFAULT NULL COMMENT '发布幂等键',
   `deadline` datetime DEFAULT NULL COMMENT '完成截止时间',
   `duration_minutes` tinyint NOT NULL DEFAULT 30 COMMENT '领取后的进行时间，10-60分钟',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_task_status_deadline` (`status`, `deadline`),
-  KEY `idx_task_publisher` (`publisher_id`)
+  KEY `idx_task_publisher` (`publisher_id`),
+  UNIQUE KEY `uk_task_publisher_idempotency` (`publisher_id`, `idempotency_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='可领取任务';
 
 CREATE TABLE IF NOT EXISTS `tb_task_order` (
@@ -1309,11 +1313,13 @@ CREATE TABLE IF NOT EXISTS `tb_task_order` (
   `task_id` bigint NOT NULL,
   `user_id` bigint NOT NULL,
   `status` tinyint NOT NULL DEFAULT 1 COMMENT '订单状态：1进行中，2已完成，3已取消，4核验中',
+  `idempotency_key` varchar(128) DEFAULT NULL COMMENT '领取幂等键',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_task_order_task_user` (`task_id`, `user_id`),
-  KEY `idx_task_order_user_status` (`user_id`, `status`)
+  KEY `idx_task_order_user_status` (`user_id`, `status`),
+  UNIQUE KEY `uk_task_order_task_user_idempotency` (`task_id`, `user_id`, `idempotency_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务领取订单';
 
 CREATE TABLE IF NOT EXISTS `tb_campus_post` (

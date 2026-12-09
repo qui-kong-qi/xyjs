@@ -7,13 +7,15 @@ CREATE TABLE IF NOT EXISTS `tb_task` (
   `reward` decimal(10,2) NOT NULL DEFAULT 0.00 COMMENT '报酬',
   `location` varchar(255) DEFAULT NULL COMMENT '任务地点',
   `status` tinyint NOT NULL DEFAULT 0 COMMENT '任务状态：0待领取，1进行中，2已完成，3已取消，4核验中',
+  `idempotency_key` varchar(128) DEFAULT NULL COMMENT '发布幂等键',
   `deadline` datetime DEFAULT NULL COMMENT '完成截止时间',
   `duration_minutes` tinyint NOT NULL DEFAULT 30 COMMENT '领取后的进行时间，10-60分钟',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_task_status_deadline` (`status`, `deadline`),
-  KEY `idx_task_publisher` (`publisher_id`)
+  KEY `idx_task_publisher` (`publisher_id`),
+  UNIQUE KEY `uk_task_publisher_idempotency` (`publisher_id`, `idempotency_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='可领取任务';
 
 CREATE TABLE IF NOT EXISTS `tb_task_order` (
@@ -21,11 +23,13 @@ CREATE TABLE IF NOT EXISTS `tb_task_order` (
   `task_id` bigint NOT NULL COMMENT '任务ID',
   `user_id` bigint NOT NULL COMMENT '领取人ID',
   `status` tinyint NOT NULL DEFAULT 1 COMMENT '订单状态：1进行中，2已完成，3已取消，4核验中',
+  `idempotency_key` varchar(128) DEFAULT NULL COMMENT '领取幂等键',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_task_order_task_user` (`task_id`, `user_id`),
-  KEY `idx_task_order_user_status` (`user_id`, `status`)
+  KEY `idx_task_order_user_status` (`user_id`, `status`),
+  UNIQUE KEY `uk_task_order_task_user_idempotency` (`task_id`, `user_id`, `idempotency_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务领取订单';
 
 INSERT INTO `tb_task`

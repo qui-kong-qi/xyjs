@@ -57,6 +57,8 @@ public class TaskItem implements Serializable {
 
     /** 任务状态 */
     private Integer status;
+//    幂等键
+    private String idempotencyKey;
 
     /** 完成截止时间 */
     private LocalDateTime deadline;

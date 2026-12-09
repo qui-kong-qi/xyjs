@@ -31,12 +31,12 @@ public interface ITaskService {
     /**
      * 发布任务
      */
-    Result createTask(TaskCreateDTO request);
+    Result createTask(TaskCreateDTO request,String idempotencyKey);
 
     /**
      * 领取任务
      */
-    Result claim(Long id);
+    Result claim(Long id, String idempotencyKey);
 
     /**
      * 当前领取人完成任务

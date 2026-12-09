@@ -42,6 +42,8 @@ public class CampusPost implements Serializable {
     private Integer commentCount;
     // 状态：1 正常，0 已删除或下架
     private Integer status;
+//    幂等键
+    private String idempotencyKey;
     // 发布时间
     private LocalDateTime createTime;
     // 最后更新时间

@@ -21,6 +21,7 @@ import com.xyjs.utils.RedisIdWorker;
 import com.xyjs.utils.UserHolder;
 import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -285,18 +286,19 @@ public class CampusServiceImpl implements ICampusService {
         // 幂等键缓存的键
         String cacheKey = null;
 
+        String key = idempotencyKey.trim();
         // 只有前端主动传入幂等键时才启用，旧请求仍然可以正常发帖。
         if (StringUtils.hasText(idempotencyKey)) {
             // 幂等键去空格并验证格式
-            String key = idempotencyKey.trim();
+
             if (!key.matches("[A-Za-z0-9_-]{1,128}")) {
                 return Result.fail("幂等键格式错误");
             }
 
             cacheKey = POST_FORUM_IDEMPOTENCY_KEY + userId + ":" + key;
-            String cachedPostId = stringRedisTemplate.opsForValue().get(cacheKey);
-            if (cachedPostId != null) {
-                CampusPost cachedPost = postMapper.selectById(Long.valueOf(cachedPostId));
+            String cachedCampusId = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (cachedCampusId != null) {
+                CampusPost cachedPost = postMapper.selectById(Long.valueOf(cachedCampusId));
                 if (cachedPost != null && Integer.valueOf(1).equals(cachedPost.getStatus())) {
                     fillPostView(cachedPost);
                     return Result.ok(cachedPost);
@@ -307,7 +309,7 @@ public class CampusServiceImpl implements ICampusService {
 
             // 处理标记防止两个相同请求几乎同时进入业务创建。
             Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
-                    cacheKey + ":lock", "1", 1L, TimeUnit.MINUTES);
+                    cacheKey + ":lock", userId.toString(), 1L, TimeUnit.MINUTES);
             if (!Boolean.TRUE.equals(locked)) {
                 return Result.fail("请求正在处理中，请勿重复提交");
             }
@@ -334,14 +336,33 @@ public class CampusServiceImpl implements ICampusService {
                     .setLikeCount(0)
                     .setCommentCount(0)
                     .setStatus(1)
+                    .setIdempotencyKey(key)
                     .setCreateTime(now)
                     .setUpdateTime(now);
-            postMapper.insert(post);
 
-            String key = FORUM_FOLLOW_FEED_KEY + post.getUserId();
+            try {
+                // 插入帖子
+                postMapper.insert(post);
+            } catch (DuplicateKeyException e) {
+                // 帖子已存在，返回缓存的帖子
+                CampusPost existing = postMapper.selectByUserIdAndIdempotencyKey(
+                        userId,
+                        idempotencyKey
+                );
+                if (existing != null) {
+                    return Result.ok(existing);
+                }
+                throw e;
+            }
+
+//            String key = FORUM_FOLLOW_FEED_KEY + post.getUserId();
+            // 获取帖子发布时间
             long publishTime = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            // 推送帖子给粉丝
             pushPostToFollowers(post.getUserId(), post.getId(), publishTime);
+            // 增加热榜分数
             addHotScore(todayHotKey(), post.getId(), postHotScore(post));
+            // 填充帖子视图
             fillPostView(post);
 
             if (cacheKey != null) {

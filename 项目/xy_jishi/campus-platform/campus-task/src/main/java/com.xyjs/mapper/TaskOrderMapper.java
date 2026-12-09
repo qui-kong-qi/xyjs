@@ -19,6 +19,18 @@ public interface TaskOrderMapper {
     int insertOrder(TaskOrder order);
 
     /**
+     * 根据订单 ID 查询任务订单
+     */
+    TaskOrder selectOrderById(@Param("orderId") Long orderId);
+
+    /**
+     * 根据任务、用户和幂等键查询任务订单（唯一键冲突兜底）
+     */
+    TaskOrder selectOrderByTaskUserAndIdempotencyKey(@Param("taskId") Long taskId,
+                                                     @Param("userId") Long userId,
+                                                     @Param("idempotencyKey") String idempotencyKey);
+
+    /**
      * 根据任务、用户和状态查询订单
      */
     TaskOrder selectOrder(@Param("taskId") Long taskId,

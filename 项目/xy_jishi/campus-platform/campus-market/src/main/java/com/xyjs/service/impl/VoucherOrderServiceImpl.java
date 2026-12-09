@@ -1,10 +1,13 @@
 package com.xyjs.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.xyjs.dto.Result;
 import com.xyjs.dto.UserDTO;
 import com.xyjs.entity.VoucherOrder;
+import com.xyjs.mapper.VoucherMapper;
 import com.xyjs.mapper.VoucherOrderMapper;
 import com.xyjs.service.ISeckillVoucherService;
 import com.xyjs.service.IVoucherOrderService;
@@ -23,6 +26,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -35,6 +39,8 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+
+import static com.xyjs.utils.RedisConstants.POST_VOUCHER_IDEMPOTENCY_KEY;
 
 /**
  * 秒杀订单服务：Lua 原子预校验并写入 Stream + 后台单线程消费落库。
@@ -54,20 +60,20 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     @Resource
     private RedissonClient redissonClient;
     // 自身代理：后台消费线程必须经代理调用 createVoucherOrder，@Transactional 才会生效。
-    // @Lazy 用于打断自引用，字段注入在 @PostConstruct 之前完成，消费线程启动时一定可用。
+    // @Lazy 用于打断自引用，字段注入在 @PostConstruct 之前完成，消费线程启动时一定可用，
+    //注入一个延迟代理，真正需要用到该 Bean 时才去容器里取，从而打破启动阶段的循环依赖。
     @Lazy
     @Autowired
     private IVoucherOrderService proxy;
     // 秒杀 Lua 脚本：静态初始化一次，全局复用，避免重复解析
-    private static final DefaultRedisScript<Long> SECKILL_SCRIPT;
+    private static final DefaultRedisScript<String> SECKILL_SCRIPT;
 
     static {
-        // 泛型 Long 对应脚本返回类型
+        // String 返回：'0'=成功，'1'=库存不足，'2'=重复下单，'IDEMPOTENT:<orderId>'=同幂等键重试
         SECKILL_SCRIPT = new DefaultRedisScript<>();
         // 从 resources 根目录加载脚本
         SECKILL_SCRIPT.setLocation(new ClassPathResource("seckill.lua"));
-        // 返回码 0/1/2，统一按 Long 判断
-        SECKILL_SCRIPT.setResultType(Long.class);
+        SECKILL_SCRIPT.setResultType(String.class);
     }
 
     // 单线程池：仅一个后台线程按序消费 Stream 订单
@@ -80,13 +86,19 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     // 消费者组 / 消费者名
     private static final String CONSUMER_GROUP = "g1";
     private static final String CONSUMER_NAME = "c1";
+    @Autowired
+    private VoucherMapper voucherMapper;
+    @Autowired
+    private VoucherOrderMapper voucherOrderMapper;
 
     // Bean 初始化即启动消费者，后台线程常驻监听队列
     @PostConstruct
     public void init() {
         // 先确保消费者组存在，否则 XREADGROUP 会报 NOGROUP，订单永远消费不到
-        ensureConsumerGroup();
+        ensureConsumerGroup();// 吞掉异常
+        // 在线程池里创建消费者线程
         seckillExecutor = Executors.newSingleThreadExecutor();
+        //submit 提交
         seckillExecutor.submit(new VoucherOrderHandler());
     }
 
@@ -132,6 +144,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
      * <p>
      * 在 ContextClosedEvent 阶段停线程并等待其真正退出，就能保证连接工厂停止后不再有 Redis 访问。
      */
+    //shutdown关闭
     @EventListener(ContextClosedEvent.class)
     public void shutdown() {
         // 先置标志，让循环体在下次判断时退出
@@ -140,17 +153,21 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             return;
         }
         // 打断阻塞中的 XREADGROUP（Lettuce 同步命令阻塞在 Future.get() 上，可被中断）
-        seckillExecutor.shutdownNow();
+        seckillExecutor.shutdownNow();//shutdownNow关闭线程
         try {
             // 等待消费线程真正结束，避免它在连接工厂停止后继续发起命令
+            // awaitTermination 等待线程结束
             if (!seckillExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
                 log.warn("秒杀订单消费线程未能在 5 秒内退出");
             }
+            // 捕获异常之后，正常来说会终止程序，但这里是为了示例代码的完整性
         } catch (InterruptedException e) {
+            // 恢复中断状态
             Thread.currentThread().interrupt();
         }
     }
 
+    //destroy销毁
     // 兜底：非容器关闭路径（如直接调用 destroy）时同样停线程
     @PreDestroy
     public void destroy() {
@@ -177,12 +194,16 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
                         continue; // 无新消息，回到循环阻塞等待
                     }
                     // 消息 Map 还原为订单对象
+                    //Record  记录
+                    //获取读到的第一条消息，即最新的一条消息，(流名称，消息字段名，消息字段值)
                     MapRecord<String, Object, Object> record = read.get(0);
                     Map<Object, Object> value = record.getValue();
+                    //把消息 Map 还原为订单对象
                     VoucherOrder voucherOrder = BeanUtil.fillBeanWithMap(value, new VoucherOrder(), true);
                     // 加锁并落库
                     handleVoucherOrder(voucherOrder);
                     // ACK 确认，移出 Pending List
+                    //acknowledge 确认
                     stringRedisTemplate.opsForStream().acknowledge(queueName, CONSUMER_GROUP, record.getId());
                 } catch (Exception e) {
                     if (!running || isConnectionFactoryStopped(e)) {
@@ -257,9 +278,8 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             if (!b) {
                 // 不能直接 return：外层随后会 ACK，订单消息会被永久丢弃。
                 // 抛异常让外层跳过 ACK，消息留在 Pending List 中重试。
-                throw new IllegalStateException("获取下单锁失败，稍后重试，userId=" + userId);
-            }
-            // 经 proxy 调用使 @Transactional 生效
+                throw new IllegalStateException("获取下单锁失败，稍后重试，userId=" + userId);                }
+            // 经 proxy 调用使 @Transactional 生效（幂等键已由 seckill.lua 原子写入，不再在落库分支后盲写）
             try {
                 proxy.createVoucherOrder(voucherOrder);
             } finally {
@@ -271,29 +291,64 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
         }
     }
 
+    // 秒杀优惠券
     @Override
-    public Result seckillVoucher(Long voucherId) {
+    public Result seckillVoucher(Long voucherId, String idempotencyKey) {
         // 登录校验：UserHolder 为空时直接取 getId() 会 NPE，先拦截
-        UserDTO user = UserHolder.getUser();
-        if (user == null) {
+        UserDTO userDTO = UserHolder.getUser();
+        if (userDTO == null) {
             return Result.fail("请先登录");
         }
-        Long userId = user.getId();
-        // ① 生成订单 id，Lua 与后续落库共用，保证一致
+        // 验证幂等键格式
+        if (StrUtil.isBlank(idempotencyKey) || !idempotencyKey.trim().matches("[A-Za-z0-9_-]{1,128}")) {
+            return Result.fail("幂等键格式错误");
+        }
+        String key = idempotencyKey.trim();
+        Long userId = userDTO.getId();
+        String cacheKey = POST_VOUCHER_IDEMPOTENCY_KEY + userId + ":" + key;
+        String cacheOrderId = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (cacheOrderId != null) {
+            // 异步入队即已保证订单有效性，直接返回原订单号，不能因尚未落库而删缓存
+            return Result.ok(Long.valueOf(cacheOrderId));
+        }
+        // 生成订单 id，Lua 与后续落库共用，保证一致
         long orderId = redisIdWorker.nextId("order");
-        // ② 执行 Lua：原子完成 判库存 + 判一人一单 + 预扣库存 + 记录用户 + 写入 Stream
-        Long execute = stringRedisTemplate.execute(SECKILL_SCRIPT, Collections.emptyList(), voucherId.toString(), userId.toString(), String.valueOf(orderId));
-        // ③ 脚本返回 null 说明未执行成功，避免直接拆箱导致 NPE
-        if (execute == null) {
+        // 执行 Lua：原子完成 幂等判重 + 判库存 + 判一人一单 + 预扣库存 + 记录用户 + 写入 Stream + 写入幂等键
+        String result = stringRedisTemplate.execute(
+                SECKILL_SCRIPT,
+                Collections.emptyList(),
+                voucherId.toString(),
+                userId.toString(),
+                String.valueOf(orderId),
+                key
+        );
+        // 脚本返回 null 说明未执行成功，避免直接拆箱导致 NPE
+        if (result == null) {
             log.error("秒杀脚本执行失败，voucherId={}", voucherId);
             return Result.fail("秒杀失败，请稍后重试");
         }
-        // 解析返回码：0=成功，1=库存不足，2=重复下单
-        int result = execute.intValue();
-        if (result != 0) {
-            return result == 1 ? Result.fail("库存不足") : Result.fail("重复下单");
+        if (result.startsWith("IDEMPOTENT:")) {
+            return Result.ok(Long.valueOf(result.substring("IDEMPOTENT:".length())));
         }
-        // ④ 校验已通过（订单已入 Stream），立即返回订单 id
+        if ("1".equals(result)) {
+            return Result.fail("库存不足");
+        }
+        if ("2".equals(result)) {
+            // 若 Redis 幂等缓存过期后同一幂等键重试，按 (user_id, idempotency_key) 回查 DB 返回原订单号
+            VoucherOrder existing = voucherOrderMapper.selectOne(new QueryWrapper<VoucherOrder>()
+                    .eq("user_id", userId)
+                    .eq("idempotency_key", key));
+            if (existing != null) {
+                stringRedisTemplate.opsForValue().set(cacheKey, String.valueOf(existing.getId()), 15, TimeUnit.MINUTES);
+                return Result.ok(existing.getId());
+            }
+            return Result.fail("重复下单");
+        }
+        if (!"0".equals(result)) {
+            log.error("秒杀脚本返回未知结果，voucherId={}, result={}", voucherId, result);
+            return Result.fail("秒杀失败，请稍后重试");
+        }
+        // 校验已通过（订单已入 Stream），立即返回订单 id
         return Result.ok(orderId);
     }
 
@@ -315,8 +370,12 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             log.error("库存不足");
             return; // 扣减失败结束，不能生成订单
         }
-        // 3. 保存订单
-        save(voucherOrder);
+        // 3. 保存订单（唯一键冲突时幂等忽略，避免卡死 Pending List）
+        try {
+            save(voucherOrder);
+        } catch (DuplicateKeyException e) {
+            log.warn("秒杀订单幂等键已存在，跳过重复落库，orderId={}", voucherOrder.getId());
+        }
     }
 
 }

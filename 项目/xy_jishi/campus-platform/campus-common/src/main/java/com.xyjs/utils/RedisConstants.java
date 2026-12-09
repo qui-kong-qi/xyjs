@@ -1,5 +1,7 @@
 package com.xyjs.utils;
 
+import com.xyjs.entity.Voucher;
+
 /**
  * Redis  key 前缀与过期时间常量。
  */
@@ -13,7 +15,10 @@ public class RedisConstants {
     // 发帖幂等：保存“幂等键 -> 帖子 ID”，重复请求直接返回同一篇帖子
     public static final String POST_FORUM_IDEMPOTENCY_KEY = "idempotency:forum:post:";
     public static final Long POST_IDEMPOTENCY_TTL = 10L;
-    public static final String POST_BLOG_IDEMPOTENCY_KEY = "idempotent:blog:post";
+    public static final String POST_BLOG_IDEMPOTENCY_KEY = "idempotency:blog:post:";
+    public static final String POST_VOUCHER_IDEMPOTENCY_KEY = "idempotency:voucher:post:";
+    public static final String POST_TASK_IDEMPOTENCY_KEY = "idempotency:task:post:";
+    public static final String POST_TASKORDER_IDEMPOTENCY_KEY = "idempotency:taskorder:post:";
     //帖子发布锁
     public static final String BLOG_IDEMPOTENT_LOCK_KEY = "lock:blog:idempotent:";
 

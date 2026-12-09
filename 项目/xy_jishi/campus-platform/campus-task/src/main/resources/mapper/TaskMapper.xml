@@ -12,6 +12,7 @@
         <result property="reward" column="reward"/>
         <result property="location" column="location"/>
         <result property="status" column="status"/>
+        <result property="idempotencyKey" column="idempotency_key"/>
         <result property="deadline" column="deadline"/>
         <result property="durationMinutes" column="duration_minutes"/>
         <result property="createTime" column="create_time"/>
@@ -22,19 +23,29 @@
     <insert id="insertTask" parameterType="com.xyjs.entity.TaskItem">
         insert into hmdp.tb_task(
             id, publisher_id, title, description, type, reward, location,
-            status, deadline, duration_minutes, create_time, update_time
+            status, idempotency_key, deadline, duration_minutes, create_time, update_time
         ) values (
             #{id}, #{publisherId}, #{title}, #{description}, #{type}, #{reward},
-            #{location}, #{status}, #{deadline}, #{durationMinutes}, #{createTime}, #{updateTime}
+            #{location}, #{status}, #{idempotencyKey}, #{deadline}, #{durationMinutes}, #{createTime}, #{updateTime}
         )
     </insert>
 
     <!-- 根据 ID 查询任务 -->
     <select id="selectTaskById" resultMap="TaskItemMap">
         select id, publisher_id, title, description, type, reward, location,
-               status, deadline, duration_minutes, create_time, update_time
+               status, idempotency_key, deadline, duration_minutes, create_time, update_time
             from hmdp.tb_task
         where id = #{id}
+    </select>
+
+    <!-- 根据发布人和幂等键查询任务 -->
+    <select id="selectTaskByPublisherAndIdempotencyKey" resultMap="TaskItemMap">
+        select id, publisher_id, title, description, type, reward, location,
+               status, idempotency_key, deadline, duration_minutes, create_time, update_time
+        from hmdp.tb_task
+        where publisher_id = #{publisherId}
+          and idempotency_key = #{idempotencyKey}
+        limit 1
     </select>
 
     <!-- 查询任务大厅中的待领取任务 -->

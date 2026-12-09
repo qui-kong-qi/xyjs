@@ -39,6 +39,8 @@ public class TaskOrder implements Serializable {
 
     /** 订单状态 */
     private Integer status;
+    //    幂等键
+    private String idempotencyKey;
 
     /** 领取时间 */
     private LocalDateTime createTime;

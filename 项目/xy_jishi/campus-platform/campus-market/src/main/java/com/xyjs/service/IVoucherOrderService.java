@@ -13,8 +13,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
  * @since 2021-12-22
  */
 public interface IVoucherOrderService extends IService<VoucherOrder> {
-
-    Result seckillVoucher(Long voucherId);
-
+    // 优惠券秒杀
+    Result seckillVoucher(Long voucherId, String idempotencyKey);
+    // 创建优惠券订单
     void createVoucherOrder(VoucherOrder voucherOrder);
 }

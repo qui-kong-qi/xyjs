@@ -3,13 +3,7 @@ package com.xyjs.controller;
 import com.xyjs.dto.Result;
 import com.xyjs.dto.TaskCreateDTO;
 import com.xyjs.service.ITaskService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
 
@@ -53,14 +47,16 @@ public class TaskController {
 
     /** 发布任务 */
     @PostMapping
-    public Result create(@RequestBody TaskCreateDTO request) {
-        return taskService.createTask(request);
+    public Result create(@RequestBody TaskCreateDTO request,
+                         @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return taskService.createTask(request, idempotencyKey);
     }
 
     /** 领取任务 */
     @PostMapping("/{id}/claim")
-    public Result claim(@PathVariable Long id) {
-        return taskService.claim(id);
+    public Result claim(@PathVariable Long id,
+                        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return taskService.claim(id, idempotencyKey);
     }
 
     /** 当前领取人完成任务 */

@@ -24,9 +24,11 @@ import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import jakarta.annotation.Resource;
@@ -36,17 +38,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-import static com.xyjs.utils.RedisConstants.TASK_DETAIL_KEY;
-import static com.xyjs.utils.RedisConstants.TASK_DETAIL_TTL;
-import static com.xyjs.utils.RedisConstants.TASK_FOLLOW_KEY;
-import static com.xyjs.utils.RedisConstants.TASK_CLAIM_LOCK_KEY;
-import static com.xyjs.utils.RedisConstants.TASK_CLAIM_LOCK_TTL;
-import static com.xyjs.utils.RedisConstants.TASK_USER_ORDER_KEY;
-import static com.xyjs.utils.RedisConstants.TASK_USER_ORDER_TTL;
-import static com.xyjs.utils.RedisConstants.TASK_WAITING_LIST_KEY;
-import static com.xyjs.utils.RedisConstants.TASK_WAITING_LIST_TTL;
+import static com.xyjs.utils.RedisConstants.*;
 
 /**
  * 任务业务服务。
@@ -79,7 +74,7 @@ public class TaskServiceImpl implements ITaskService {
     @Resource
     private ObjectMapper objectMapper;
     @Resource
-    private CacheClient cacheClient;
+    private TransactionTemplate transactionTemplate;
 
     /**
      * 查询任务大厅。
@@ -178,10 +173,15 @@ public class TaskServiceImpl implements ITaskService {
     /**
      * 发布任务。
      * <p>
-     * 先保存 MySQL，再把任务详情写入 Redis，并删除旧的待领取任务列表缓存。
+     * 先校参与幂等判重，再加互斥锁落库并回填幂等结果，最后更新缓存。
      */
     @Override
-    public Result createTask(TaskCreateDTO request) {
+    public Result createTask(TaskCreateDTO request, String idempotencyKey) {
+        Long userId = currentUserId();
+        String key = normalizeIdempotencyKey(idempotencyKey);
+        if (key == null) {
+            return Result.fail("幂等键格式错误");
+        }
         if (request == null || !StringUtils.hasText(request.getTitle())) {
             return Result.fail("任务标题不能为空");
         }
@@ -200,35 +200,92 @@ public class TaskServiceImpl implements ITaskService {
             return Result.fail("任务进行时间必须在 10 到 60 分钟之间");
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        TaskItem task = new TaskItem()
-                .setId(redisIdWorker.nextId("task"))
-                .setPublisherId(currentUserId())
-                .setTitle(request.getTitle().trim())
-                .setDescription(request.getDescription())
-                .setType(StringUtils.hasText(request.getType()) ? request.getType() : "OTHER")
-                .setReward(request.getReward())
-                .setLocation(request.getLocation())
-                .setStatus(TaskItem.STATUS_WAITING)
-                .setDeadline(request.getDeadline())
-                .setDurationMinutes(request.getDurationMinutes())
-                .setCreateTime(now)
-                .setUpdateTime(now);
-        taskItemMapper.insertTask(task);
-        writeTaskDetail(task);
-        deleteWaitingListCache();
-        return Result.ok(task);
+        String cacheKey = POST_TASK_IDEMPOTENCY_KEY + userId + ":" + key;
+        String cacheTaskId = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (cacheTaskId != null) {
+            TaskItem existingTask = taskItemMapper.selectTaskById(Long.valueOf(cacheTaskId));
+            if (existingTask != null) {
+                return Result.ok(existingTask);
+            }
+            stringRedisTemplate.delete(cacheKey);
+        }
+
+        String lockKey = cacheKey + ":lock";
+        String lockToken = UUID.randomUUID().toString();
+        Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(lockKey, lockToken, 1L, TimeUnit.MINUTES);
+        if (!Boolean.TRUE.equals(locked)) {
+            return Result.fail("请求正在处理中，请勿重复提交");
+        }
+        try {
+            String again = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (again != null) {
+                TaskItem existingTask = taskItemMapper.selectTaskById(Long.valueOf(again));
+                if (existingTask != null) {
+                    return Result.ok(existingTask);
+                }
+                stringRedisTemplate.delete(cacheKey);
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            Long taskId = redisIdWorker.nextId("task");
+            TaskItem task = new TaskItem()
+                    .setId(taskId)
+                    .setPublisherId(userId)
+                    .setTitle(request.getTitle().trim())
+                    .setDescription(request.getDescription())
+                    .setType(StringUtils.hasText(request.getType()) ? request.getType() : "OTHER")
+                    .setReward(request.getReward())
+                    .setLocation(request.getLocation())
+                    .setStatus(TaskItem.STATUS_WAITING)
+                    .setIdempotencyKey(key)
+                    .setDeadline(request.getDeadline())
+                    .setDurationMinutes(request.getDurationMinutes())
+                    .setCreateTime(now)
+                    .setUpdateTime(now);
+            try {
+                taskItemMapper.insertTask(task);
+            } catch (DuplicateKeyException e) {
+                TaskItem existing = taskItemMapper.selectTaskByPublisherAndIdempotencyKey(userId, key);
+                if (existing != null) {
+                    stringRedisTemplate.opsForValue().set(cacheKey, String.valueOf(existing.getId()), 15, TimeUnit.MINUTES);
+                    return Result.ok(existing);
+                }
+                throw e;
+            }
+            stringRedisTemplate.opsForValue().set(cacheKey, String.valueOf(taskId), 15, TimeUnit.MINUTES);
+            writeTaskDetail(task);
+            deleteWaitingListCache();
+            return Result.ok(task);
+        } finally {
+            String lockOwner = stringRedisTemplate.opsForValue().get(lockKey);
+            if (lockToken.equals(lockOwner)) {
+                stringRedisTemplate.delete(lockKey);
+            }
+        }
     }
 
     /**
      * 领取任务，思路参考秒杀：
-     * Redis SETNX 负责快速拦截，MySQL 条件更新负责最终防重。
+     * 先做幂等判重，再用 Redis SETNX 快速互斥与 MySQL 条件更新兜底。
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Result claim(Long id) {
+    public Result claim(Long id, String idempotencyKey) {
         refreshTaskStates();
         Long userId = currentUserId();
+        String key = normalizeIdempotencyKey(idempotencyKey);
+        if (key == null) {
+            return Result.fail("幂等键格式错误");
+        }
+        // 先查幂等缓存，避免任务已被当前请求领取成功后，重试被 STATUS_WAITING 校验误拦
+        String cacheKey = POST_TASKORDER_IDEMPOTENCY_KEY + id + ":" + userId + ":" + key;
+        String cacheTaskOrderId = stringRedisTemplate.opsForValue().get(cacheKey);
+        if (cacheTaskOrderId != null) {
+            if (taskOrderMapper.selectOrderById(Long.valueOf(cacheTaskOrderId)) != null) {
+                return Result.ok(taskItemMapper.selectTaskById(id));
+            }
+            stringRedisTemplate.delete(cacheKey);
+        }
+
         TaskItem task = taskItemMapper.selectTaskById(id);
         if (task == null) {
             return Result.fail("任务不存在");
@@ -242,6 +299,7 @@ public class TaskServiceImpl implements ITaskService {
         if (!TaskItem.STATUS_WAITING.equals(task.getStatus())) {
             return Result.fail("任务已经被领取");
         }
+
         String lockKey = TASK_CLAIM_LOCK_KEY + id;
         Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
                 lockKey,
@@ -255,24 +313,52 @@ public class TaskServiceImpl implements ITaskService {
         }
         // 尝试领取任务，使用 MySQL 的条件更新来防止重复领取
         try {
-            int taskUpdated = taskItemMapper.updateTaskStatus(
-                    id,
-                    TaskItem.STATUS_WAITING,
-                    TaskItem.STATUS_IN_PROGRESS
-            );
-            if (taskUpdated != 1) {
+            String again = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (again != null) {
+                if (taskOrderMapper.selectOrderById(Long.valueOf(again)) != null) {
+                    return Result.ok(taskItemMapper.selectTaskById(id));
+                }
+                stringRedisTemplate.delete(cacheKey);
+            }
+            TaskOrder savedOrder;
+            try {
+                savedOrder = transactionTemplate.execute(status -> {
+                    int taskUpdated = taskItemMapper.updateTaskStatus(
+                            id,
+                            TaskItem.STATUS_WAITING,
+                            TaskItem.STATUS_IN_PROGRESS
+                    );
+                    if (taskUpdated != 1) {
+                        // 任务状态未更新，说明任务已经被其他用户领取
+                        // 回滚事务
+                        status.setRollbackOnly();
+                        return null;
+                    }
+                    LocalDateTime now = LocalDateTime.now();
+                    TaskOrder taskOrder = new TaskOrder()
+                            .setId(redisIdWorker.nextId("task-order"))
+                            .setTaskId(id)
+                            .setUserId(userId)
+                            .setStatus(TaskOrder.STATUS_IN_PROGRESS)
+                            .setIdempotencyKey(key)
+                            .setCreateTime(now)
+                            .setUpdateTime(now);
+                    taskOrderMapper.insertOrder(taskOrder);
+                    return taskOrder;
+                });
+            } catch (DuplicateKeyException e) {
+                TaskOrder existingOrder = taskOrderMapper.selectOrderByTaskUserAndIdempotencyKey(id, userId, key);
+                if (existingOrder != null) {
+                    stringRedisTemplate.opsForValue().set(cacheKey, String.valueOf(existingOrder.getId()), 15, TimeUnit.MINUTES);
+                    return Result.ok(taskItemMapper.selectTaskById(id));
+                }
+                throw e;
+            }
+            if (savedOrder == null) {
                 return Result.fail("任务已经被其他用户领取");
             }
-            LocalDateTime now = LocalDateTime.now();
-            TaskOrder taskOrder = new TaskOrder()
-                    .setId(redisIdWorker.nextId("task-order"))
-                    .setTaskId(id)
-                    .setUserId(userId)
-                    .setStatus(TaskOrder.STATUS_IN_PROGRESS)
-                    .setCreateTime(now)
-                    .setUpdateTime(now);
-            taskOrderMapper.insertOrder(taskOrder);
-
+            // 事务提交后再回填幂等键并清理任务缓存
+            stringRedisTemplate.opsForValue().set(cacheKey, String.valueOf(savedOrder.getId()), 15, TimeUnit.MINUTES);
             clearAllTaskCaches();
             return Result.ok(taskItemMapper.selectTaskById(id));
         } finally {
@@ -282,6 +368,17 @@ public class TaskServiceImpl implements ITaskService {
                 stringRedisTemplate.delete(lockKey);
             }
         }
+    }
+
+    /**
+     * 校验并规范化幂等键，格式非法时返回 null。
+     */
+    private String normalizeIdempotencyKey(String idempotencyKey) {
+        if (!StringUtils.hasText(idempotencyKey)) {
+            return null;
+        }
+        String trimmed = idempotencyKey.trim();
+        return trimmed.matches("[A-Za-z0-9_-]{1,128}") ? trimmed : null;
     }
 
     /**
