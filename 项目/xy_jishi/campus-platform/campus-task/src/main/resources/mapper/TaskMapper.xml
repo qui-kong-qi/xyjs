@@ -21,7 +21,7 @@
 
     <!-- 新增任务 -->
     <insert id="insertTask" parameterType="com.xyjs.entity.TaskItem">
-        insert into hmdp.tb_task(
+        insert into tb_task(
             id, publisher_id, title, description, type, reward, location,
             status, idempotency_key, deadline, duration_minutes, create_time, update_time
         ) values (
@@ -34,7 +34,7 @@
     <select id="selectTaskById" resultMap="TaskItemMap">
         select id, publisher_id, title, description, type, reward, location,
                status, idempotency_key, deadline, duration_minutes, create_time, update_time
-            from hmdp.tb_task
+            from tb_task
         where id = #{id}
     </select>
 
@@ -42,7 +42,7 @@
     <select id="selectTaskByPublisherAndIdempotencyKey" resultMap="TaskItemMap">
         select id, publisher_id, title, description, type, reward, location,
                status, idempotency_key, deadline, duration_minutes, create_time, update_time
-        from hmdp.tb_task
+        from tb_task
         where publisher_id = #{publisherId}
           and idempotency_key = #{idempotencyKey}
         limit 1
@@ -52,7 +52,7 @@
     <select id="selectWaitingTasks" resultMap="TaskItemMap">
         select id, publisher_id, title, description, type, reward, location,
                status, deadline, duration_minutes, create_time, update_time
-        from hmdp.tb_task
+        from tb_task
         where status = #{status}
         order by create_time desc
     </select>
@@ -72,7 +72,7 @@
     <select id="selectTasksByPublisher" resultMap="TaskItemMap">
         select id, publisher_id, title, description, type, reward, location,
                status, deadline, duration_minutes, create_time, update_time
-        from hmdp.tb_task
+        from tb_task
         where publisher_id = #{publisherId}
         order by create_time desc
     </select>
@@ -81,7 +81,7 @@
     <select id="selectWaitingTasksByPublishers" resultMap="TaskItemMap">
         select id, publisher_id, title, description, type, reward, location,
                status, deadline, duration_minutes, create_time, update_time
-        from hmdp.tb_task
+        from tb_task
         where status = 0
           and publisher_id in
         <foreach collection="publisherIds" item="publisherId" open="(" separator="," close=")">
@@ -92,7 +92,7 @@
 
     <!-- 删除超过完成时间仍无人领取的任务 -->
     <delete id="deleteExpiredWaitingTasks">
-        delete from hmdp.tb_task
+        delete from tb_task
         where status = 0
           and deadline is not null
           and deadline &lt;= now()
@@ -100,7 +100,7 @@
 
     <!-- 条件更新任务状态，只有旧状态匹配时才成功 -->
     <update id="updateTaskStatus">
-        update hmdp.tb_task
+        update tb_task
         set status = #{toStatus},
             update_time = now()
         where id = #{taskId}

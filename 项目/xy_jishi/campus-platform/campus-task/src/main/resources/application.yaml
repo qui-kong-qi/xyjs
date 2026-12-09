@@ -10,7 +10,7 @@ spring:
     # MySQL 8 驱动
     driver-class-name: com.mysql.cj.jdbc.Driver
     # 数据库连接串，含时区与编码参数，可用 MYSQL_URL 覆盖
-    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8}
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/xy_task?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8}
     # 数据库用户名，可用 MYSQL_USERNAME 覆盖
     username: ${MYSQL_USERNAME:root}
     # 数据库密码，可用 MYSQL_PASSWORD 覆盖
@@ -105,4 +105,4 @@ seata: # Seata 分布式事务（版本随 spring-cloud-starter-alibaba-seata �
     vgroup-mapping:
       default_tx_group: default
     grouplist:
-      default: 127.0.0.1:8091 # seata-server 默认端口
+      default: ${SEATA_HOST:127.0.0.1}:8091 # seata-server 地址与端口，可通过环境变量覆盖

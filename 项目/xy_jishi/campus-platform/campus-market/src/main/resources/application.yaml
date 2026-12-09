@@ -9,8 +9,8 @@ spring: # Spring Boot 核心配置
       max-request-size: 6MB # 每个上传请求最大 6MB
   datasource: # 数据源配置
     driver-class-name: com.mysql.cj.jdbc.Driver # MySQL 8 驱动
-    url: jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true # 数据库连接串，关闭 SSL 并允许公钥认证
-    username: root # 数据库用户名
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/xy_market?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8}
+    username: ${MYSQL_USERNAME:root} # 数据库用户名
     password: ${MYSQL_PASSWORD:root}
   cloud:
     nacos:
@@ -35,9 +35,9 @@ spring: # Spring Boot 核心配置
         enabled: false # 明确关闭 Spring Cloud CircuitBreaker，统一使用 Sentinel
   data: # Spring Boot 3 的 Redis 配置入口
    redis: # Redis 连接信息
-     host: 127.0.0.1 # Redis 地址
-     port: 6379 # Redis 端口
-    # password: 123321 # Redis 密码，本地无密码时保持注释
+     host: ${REDIS_HOST:127.0.0.1} # Redis 地址，可通过环境变量覆盖
+     port: ${REDIS_PORT:6379} # Redis 端口，可通过环境变量覆盖
+     password: ${REDIS_PASSWORD:} # Redis 密码，本地无密码时留空
      lettuce: # Lettuce 客户端配置
       pool: # 连接池参数
         max-active: 10 # 连接池最大连接数
@@ -67,7 +67,7 @@ seata: # Seata 分布式事务（版本随 spring-cloud-starter-alibaba-seata �
     vgroup-mapping:
       default_tx_group: default
     grouplist:
-      default: 127.0.0.1:8091 # seata-server 默认端口
+      default: ${SEATA_HOST:127.0.0.1}:8091 # seata-server 地址与端口，可通过环境变量覆盖
 
 xyjs: # 项目自定义配置
   upload-dir: ${XYJS_UPLOAD_DIR:D:/AiFile/JL_02/Xyjs/Xyjs_web/nginx-1.18.0/html/hmdp/imgs} # 当前 JL_02 前端图片目录，可用环境变量覆盖

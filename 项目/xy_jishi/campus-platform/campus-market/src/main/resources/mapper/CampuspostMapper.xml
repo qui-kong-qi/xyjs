@@ -4,6 +4,6 @@
 
 
     <select id="selectByUserIdAndIdempotencyKey" resultType="com.xyjs.entity.CampusPost">
-        SELECT * FROM hmdp.tb_campus_post WHERE user_id = #{userId} AND idempotency_key = #{idempotencyKey}
+        SELECT * FROM tb_campus_post WHERE user_id = #{userId} AND idempotency_key = #{idempotencyKey}
     </select>
 </mapper>

@@ -15,7 +15,7 @@
 
     <!-- 新增任务订单 -->
     <insert id="insertOrder" parameterType="com.xyjs.entity.TaskOrder">
-        insert into hmdp.tb_task_order (
+        insert into tb_task_order (
             id, task_id, user_id, status, idempotency_key, create_time, update_time
         ) values (
             #{id}, #{taskId}, #{userId}, #{status}, #{idempotencyKey}, #{createTime}, #{updateTime}
@@ -25,7 +25,7 @@
     <!-- 根据任务、用户和状态查询订单 -->
     <select id="selectOrder" resultMap="TaskOrderMap">
         select id, task_id, user_id, status, create_time, update_time
-        from hmdp.tb_task_order
+        from tb_task_order
         where task_id = #{taskId}
           and user_id = #{userId}
           and status = #{status}
@@ -36,7 +36,7 @@
     <!-- 查询某个任务当前有效订单 -->
     <select id="selectOrderByTaskAndStatus" resultMap="TaskOrderMap">
         select id, task_id, user_id, status, create_time, update_time
-        from hmdp.tb_task_order
+        from tb_task_order
         where task_id = #{taskId}
           and status = #{status}
         order by create_time desc
@@ -46,20 +46,20 @@
     <!-- 查询用户某个状态下的任务订单 -->
     <select id="selectOrdersByUser" resultMap="TaskOrderMap">
         select id, task_id, user_id, status, create_time, update_time
-        from hmdp.tb_task_order
+        from tb_task_order
         where user_id = #{userId}
           and status in (1, 2, 4)
         order by create_time desc
     </select>
     <select id="selectOrderById" resultMap="TaskOrderMap">
         select id, task_id, user_id, status, idempotency_key, create_time, update_time
-        from hmdp.tb_task_order
+        from tb_task_order
         where id = #{orderId}
     </select>
 
     <select id="selectOrderByTaskUserAndIdempotencyKey" resultMap="TaskOrderMap">
         select id, task_id, user_id, status, idempotency_key, create_time, update_time
-        from hmdp.tb_task_order
+        from tb_task_order
         where task_id = #{taskId}
           and user_id = #{userId}
           and idempotency_key = #{idempotencyKey}
@@ -68,7 +68,7 @@
 
     <!-- 条件更新订单状态 -->
     <update id="updateOrderStatus">
-            update hmdp.tb_task_order
+            update tb_task_order
         set status = #{toStatus},
             update_time = now()
         where id = #{orderId}
@@ -78,8 +78,8 @@
 
     <!-- 领取后的进行时间到了但还未提交，任务回待领取、订单取消 -->
     <update id="expireInProgressOrders">
-        update hmdp.tb_task_order o
-        inner join hmdp.tb_task t on t.id = o.task_id
+        update tb_task_order o
+        inner join tb_task t on t.id = o.task_id
         set o.status = 3,
             t.status = 0,
             o.update_time = now(),
@@ -91,8 +91,8 @@
 
     <!-- 发布人 24 小时没有核验，任务和订单自动完成 -->
     <update id="autoCompleteVerifyingOrders">
-        update hmdp.tb_task_order o
-        inner join hmdp.tb_task t on t.id = o.task_id
+        update tb_task_order o
+        inner join tb_task t on t.id = o.task_id
         set o.status = 2,
             t.status = 2,
             o.update_time = now(),

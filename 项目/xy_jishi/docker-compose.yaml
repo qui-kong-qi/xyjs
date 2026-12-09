@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  # ================= 业务微服务 =================
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: auth
+    ports:
+      - "9002:9002" # 按照你之前清单的端口映射
+    environment:
+      - NACOS_SERVER_ADDR=nacos:8848
+      - MYSQL_URL=jdbc:mysql://mysql:3306/xy_user?useSSL=false&serverTimezone=Asia/Shanghai
+      - REDIS_HOST=redis
+    # 如果还要依赖 Nacos 等，可以加 depends_on
+
+  task-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: task
+    ports:
+      - "9003:9003"
+    environment:
+      - NACOS_SERVER_ADDR=nacos:8848
+
+  market-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: market
+    ports:
+      - "9001:9001"
+    environment:
+      - NACOS_SERVER_ADDR=nacos:8848
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: gateway
+    ports:
+      - "9000:9000"
+    environment:
+      - NACOS_SERVER_ADDR=nacos:8848
+
+  # ================= 前端代理层 =================
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: nginx # 注意：这里需要给你的 Dockerfile 的 Nginx 阶段起个名字
+    ports:
+      - "8090:8090" # 根据你 Dockerfile 里的 EXPOSE 8090
+    depends_on:
+      - gateway

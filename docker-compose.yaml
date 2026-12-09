@@ -1,0 +1,329 @@
+# Compose 项目名称，统一容器前缀便于管理。
+name: xyjs
+
+# 复用 Java 服务的公共重启和网络配置。
+x-java-service: &java-service
+  # 异常退出后自动重启，手动停止除外。
+  restart: unless-stopped
+  # 所有业务服务加入同一个内部网络。
+  networks:
+    - xyjs-net
+
+# 声明全部容器服务。
+services:
+  # MySQL 保存三个业务数据库和 Seata 回滚日志。
+  mysql:
+    # 使用项目已验证的 MySQL 8.0 镜像。
+    image: mysql:8.0
+    # 固定容器名称，便于日志和排障。
+    container_name: xyjs-mysql
+    # 配置字符集、时区和认证方式。
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+08:00
+    # 传入数据库密码和默认初始化数据库。
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: hmdp
+      TZ: Asia/Shanghai
+    # 宿主机使用高位端口，避免与本机 MySQL 冲突。
+    ports:
+      - "${MYSQL_HOST_PORT:-13306}:3306"
+    # 先加载原库结构和数据，再复制到三个业务库。
+    volumes:
+      - ./docker/mysql/init/00-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+      - ./项目/xy_jishi/campus-platform/db/hmdp.sql:/docker-entrypoint-initdb.d/10-hmdp.sql:ro
+      - ./docker/mysql/init/20-split.sql:/docker-entrypoint-initdb.d/20-split.sql:ro
+      - xyjs-mysql-data:/var/lib/mysql
+    # 通过 ping 判断数据库是否可接受连接。
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    # 加入统一内部网络。
+    networks:
+      - xyjs-net
+
+  # Redis 保存登录会话、缓存、幂等结果和秒杀队列。
+  redis:
+    # 使用 Redis 7 Alpine 镜像。
+    image: redis:7-alpine
+    # 固定容器名称，便于查看日志。
+    container_name: xyjs-redis
+    # 启动 AOF 持久化，容器重启后保留关键数据。
+    command: ["redis-server", "--appendonly", "yes"]
+    # 宿主机使用高位端口，避免与本机 Redis 冲突。
+    ports:
+      - "${REDIS_HOST_PORT:-16379}:6379"
+    # 持久化 Redis 数据。
+    volumes:
+      - xyjs-redis-data:/data
+    # 使用 PING 检查 Redis 是否可用。
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    # 加入统一内部网络。
+    networks:
+      - xyjs-net
+
+  # Nacos 提供注册中心和配置中心能力。
+  nacos:
+    # 使用与当前客户端兼容的 Nacos 2.4.2。
+    image: nacos/nacos-server:v2.4.2
+    # 固定容器名称，便于查看控制台和日志。
+    container_name: xyjs-nacos
+    # 使用单机模式降低本地资源占用。
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      NACOS_AUTH_TOKEN_ENABLED: "false"
+      PREFER_HOST_MODE: hostname
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      JVM_XMN: 128m
+    # 开放控制台和两个 gRPC 端口。
+    ports:
+      - "${NACOS_HOST_PORT:-18848}:8848"
+      - "${NACOS_GRPC_HOST_PORT:-19848}:9848"
+      - "${NACOS_GRPC_TLS_HOST_PORT:-19849}:9849"
+    # 持久化 Nacos 数据。
+    volumes:
+      - xyjs-nacos-data:/home/nacos/data
+    # 加入统一内部网络。
+    networks:
+      - xyjs-net
+
+  # Sentinel 控制台用于观察 Feign 流控和熔断规则。
+  sentinel:
+    # 使用 1.8.8 Dashboard 镜像，与本地版本保持一致。
+    image: bladex/sentinel-dashboard:1.8.8
+    # 固定容器名称，便于访问控制台。
+    container_name: xyjs-sentinel
+    # 把 Dashboard 固定在内网 8858 端口。
+    environment:
+      JAVA_OPTS: "-Dserver.port=8858 -Dcsp.sentinel.dashboard.server=localhost:8858 -Dproject.name=sentinel-dashboard"
+    # 宿主机使用高位端口，避免冲突。
+    ports:
+      - "${SENTINEL_HOST_PORT:-18858}:8858"
+    # 加入统一内部网络。
+    networks:
+      - xyjs-net
+
+  # Seata Server 协调跨服务数据库事务。
+  seata-server:
+    # 使用与客户端一致的 Seata 2.3.0。
+    image: apache/seata-server:2.3.0
+    # 固定容器名称，便于注册和日志排查。
+    container_name: xyjs-seata
+    # 使用文件模式，适合本地 Compose。
+    environment:
+      TZ: Asia/Shanghai
+      STORE_MODE: file
+      SEATA_PORT: "8091"
+    # 开放事务端口和控制台端口。
+    ports:
+      - "${SEATA_HOST_PORT:-18091}:8091"
+      - "${SEATA_CONSOLE_HOST_PORT:-17091}:7091"
+    # 持久化 file 模式事务会话，容器重建后不丢失未完成事务。
+    volumes:
+      - xyjs-seata-data:/seata-server/sessionStore
+    # 加入统一内部网络。
+    networks:
+      - xyjs-net
+
+  # 认证服务连接独立的用户数据库。
+  auth-service:
+    # 复用 Java 服务公共配置。
+    <<: *java-service
+    # 使用后端多阶段 Dockerfile 的 auth 阶段。
+    build:
+      context: ./项目/xy_jishi
+      dockerfile: Dockerfile
+      target: auth
+    # 固定容器名称，便于定位认证服务。
+    container_name: xyjs-auth
+    # 覆盖数据库、Redis、Nacos 和 Seata 地址。
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+      MYSQL_URL: "jdbc:mysql://mysql:3306/xy_user?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8"
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: nacos
+      SEATA_HOST: seata-server
+    # 暴露认证服务端口，便于独立调试。
+    ports:
+      - "9002:9002"
+    # 基础设施启动后再启动认证服务。
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+      seata-server:
+        condition: service_started
+
+  # 任务服务连接独立的任务数据库。
+  task-service:
+    # 复用 Java 服务公共配置。
+    <<: *java-service
+    # 使用后端多阶段 Dockerfile 的 task 阶段。
+    build:
+      context: ./项目/xy_jishi
+      dockerfile: Dockerfile
+      target: task
+    # 固定容器名称，便于定位任务服务。
+    container_name: xyjs-task
+    # 覆盖任务服务运行环境。
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+      MYSQL_URL: "jdbc:mysql://mysql:3306/xy_task?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8"
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: nacos
+      SENTINEL_DASHBOARD: sentinel:8858
+      SEATA_HOST: seata-server
+    # 暴露任务服务端口，便于独立调试。
+    ports:
+      - "9003:9003"
+    # 基础设施启动后再启动任务服务。
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+      sentinel:
+        condition: service_started
+      seata-server:
+        condition: service_started
+
+  # 集市服务连接独立的集市区数据库。
+  market-service:
+    # 复用 Java 服务公共配置。
+    <<: *java-service
+    # 使用后端多阶段 Dockerfile 的 market 阶段。
+    build:
+      context: ./项目/xy_jishi
+      dockerfile: Dockerfile
+      target: market
+    # 固定容器名称，便于定位集市服务。
+    container_name: xyjs-market
+    # 覆盖集市服务运行环境。
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:--Xms384m -Xmx768m}
+      MYSQL_URL: "jdbc:mysql://mysql:3306/xy_market?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8"
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: nacos
+      SENTINEL_DASHBOARD: sentinel:8858
+      SEATA_HOST: seata-server
+      XYJS_UPLOAD_DIR: /app/uploads
+    # 暴露集市服务端口，便于独立调试。
+    ports:
+      - "9001:9001"
+    # 与 Nginx 共享同一个图片目录。
+    volumes:
+      - ./Xyjs_web/nginx-1.18.0/html/hmdp/imgs:/app/uploads
+    # 基础设施启动后再启动集市服务。
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_started
+      sentinel:
+        condition: service_started
+      seata-server:
+        condition: service_started
+
+  # Gateway 统一转发所有前端业务请求。
+  gateway:
+    # 复用 Java 服务公共配置。
+    <<: *java-service
+    # 使用后端多阶段 Dockerfile 的 gateway 阶段。
+    build:
+      context: ./项目/xy_jishi
+      dockerfile: Dockerfile
+      target: gateway
+    # 固定容器名称，便于统一查看入口日志。
+    container_name: xyjs-gateway
+    # 覆盖 Gateway 的 Nacos 和 JVM 参数。
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: nacos
+    # 暴露网关端口。
+    ports:
+      - "9000:9000"
+    # Nacos 和三业务服务启动后再启动网关。
+    depends_on:
+      nacos:
+        condition: service_started
+      auth-service:
+        condition: service_started
+      task-service:
+        condition: service_started
+      market-service:
+        condition: service_started
+
+  # Nginx 提供静态页面并把 /api 转发到 Gateway。
+  frontend:
+    # 使用前端目录中的容器 Dockerfile。
+    build:
+      context: ./Xyjs_web/nginx-1.18.0
+      dockerfile: Dockerfile
+    # 固定容器名称，便于定位前端服务。
+    container_name: xyjs-frontend
+    # 暴露前端站点端口。
+    ports:
+      - "8090:8090"
+    # 与市场服务共享上传图片目录。
+    volumes:
+      - ./Xyjs_web/nginx-1.18.0/html/hmdp/imgs:/usr/share/nginx/html/hmdp/imgs
+    # Gateway 启动后再启动前端。
+    depends_on:
+      gateway:
+        condition: service_started
+    # 异常退出后自动重启。
+    restart: unless-stopped
+    # 加入统一内部网络。
+    networks:
+      - xyjs-net
+
+# 定义 Compose 内部网络。
+networks:
+  # 所有服务通过服务名在 xyjs-net 内互相访问。
+  xyjs-net:
+    driver: bridge
+
+# 定义持久化数据卷。
+volumes:
+  # 保存 MySQL 全部数据库文件。
+  xyjs-mysql-data:
+  # 保存 Redis AOF 文件。
+  xyjs-redis-data:
+  # 保存 Nacos 配置和注册数据。
+  xyjs-nacos-data:
+  # 保存 Seata file 模式会话数据。
+  xyjs-seata-data:
