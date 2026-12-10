@@ -1,0 +1,9 @@
+# 忽略 Nginx 本地日志，容器日志由 Docker 管理。
+logs
+
+# 忽略 Nginx 本地临时目录。
+temp
+
+# 忽略 Windows 可执行文件和本地证书。
+*.exe
+*.pem
