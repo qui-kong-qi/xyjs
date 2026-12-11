@@ -514,12 +514,14 @@ public class CampusServiceImpl implements ICampusService {
             post.setUserIcon(user.getIcon());
         }
         //在redis里面查询当前用户是否点赞
+        if (currentUserId() != null) {
         Double score = stringRedisTemplate.opsForZSet().score(
                 FORUM_LIKED_KEY + post.getId(),
                 currentUserId().toString()
         );
         post.setLiked(score != null);
     }
+}
 
     /**
      * 填充评论作者信息。

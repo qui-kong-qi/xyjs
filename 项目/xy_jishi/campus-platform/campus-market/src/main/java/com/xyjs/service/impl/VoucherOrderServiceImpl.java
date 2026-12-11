@@ -41,6 +41,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static com.xyjs.utils.RedisConstants.POST_VOUCHER_IDEMPOTENCY_KEY;
+import static com.xyjs.utils.RedisConstants.SECKILL_STOCK_KEY;
 
 /**
  * 秒杀订单服务：Lua 原子预校验并写入 Stream + 后台单线程消费落库。
