@@ -159,7 +159,7 @@ docker compose ps
 | Sentinel | `http://localhost:18858` |
 | Seata Console | `http://localhost:17091` |
 
-MySQL 初始化脚本只在数据卷首次创建时执行。修改初始化 SQL 后，需要备份并重建 `xyjs-mysql-data` 数据卷。
+
 
 ### 方式二：IDE 启动
 
@@ -203,7 +203,7 @@ docker/mysql/init/20-split.sql
 | `SENTINEL_DASHBOARD` | Sentinel Dashboard 地址 |
 | `XYJS_UPLOAD_DIR` | Market 图片上传目录 |
 
-本仓库中的默认密码只用于本地开发，生产环境必须全部通过环境变量或密钥管理注入。
+
 
 ## 测试
 
@@ -245,16 +245,9 @@ JL_02/Xyjs
 │  │  ├─ campus-common/
 │  │  └─ db/
 │  └─ gateway/
-└─ Xyjs_web/               # 演示入口，不在后端评估范围
+└─ Xyjs_web/               
 ```
 
-## 已知限制
 
-- 当前是开发阶段实现，不是高可用生产架构。
-- 一个 MySQL 实例承载三个逻辑数据库，尚未拆分到三个物理实例。
-- 用户密码仍使用 MD5，验证码仍写入日志，后续应改为 BCrypt、限流和脱敏。
-- 单元测试已覆盖主要幂等分支，但尚未提交 MySQL/Redis Testcontainers 集成测试。
-- Seata、Sentinel 和 Nacos 当前为单机部署。
-- Docker Compose 适合本地演示和联调，不应直接作为生产部署方案。
 
 
