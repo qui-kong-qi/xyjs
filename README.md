@@ -2,7 +2,6 @@
 
 面向校园场景的任务协作与内容社区后端项目。项目将认证、任务履约和集市内容拆分为三个业务服务，通过 Gateway 统一接入，使用 Nacos、OpenFeign、Sentinel、Seata、Redis、MySQL 和 Docker Compose 完成服务治理、缓存、幂等、分布式事务及本地容器化部署。
 
-> 当前范围以后端和部署为主。`Xyjs_web` 仅作为演示入口，不在本项目后端评估范围内。
 
 ## 项目解决的问题
 
