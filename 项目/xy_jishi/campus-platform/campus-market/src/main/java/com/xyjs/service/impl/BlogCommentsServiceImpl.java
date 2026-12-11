@@ -13,7 +13,6 @@ import com.xyjs.service.IBlogCommentsService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.xyjs.utils.UserHolder;
-import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -41,7 +40,6 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
     /**
      * 查询某条探店笔记下的正常评论。
      */
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result queryByBlogId(Long blogId) {
         List<BlogComments> comments = list(new LambdaQueryWrapper<BlogComments>()
@@ -55,7 +53,6 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
     /**
      * 新增探店笔记评论并同步更新笔记评论数。
      */
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     @Transactional
     public Result addComment(Long blogId, BlogCommentCreateDTO request) {

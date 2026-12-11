@@ -74,14 +74,14 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
                         .setUserId(userId)
                         .setFollowUserId(targetUserId);
                 followMapper.insert(follow);
-                stringRedisTemplate.opsForSet().add(FOLLOWING_KEY + userId, targetUserId.toString());
                 changeFollowCounts(userId, targetUserId, 1);
+                stringRedisTemplate.opsForSet().add(FOLLOWING_KEY + userId, targetUserId.toString());
             }
         } else {
             if (oldFollow != null) {
                 followMapper.deleteById(oldFollow.getId());
-                stringRedisTemplate.opsForSet().remove(FOLLOWING_KEY + userId, targetUserId.toString());
                 changeFollowCounts(userId, targetUserId, -1);
+                stringRedisTemplate.opsForSet().remove(FOLLOWING_KEY + userId, targetUserId.toString());
             }
         }
         stringRedisTemplate.delete(TASK_FOLLOW_KEY + userId);
@@ -99,7 +99,6 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     /**
      * 查询当前用户关注的人，返回公开简介所需的头像、名称和城市。
      */
-    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result followingUsers() {
         List<Long> followingIds = followingIds(currentUserId());
@@ -109,7 +108,6 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     /**
      * 查询其他用户的公开资料，同时返回是否互关和共同关注。
      */
-    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result publicProfile(Long targetUserId) {
         Long userId = currentUserId();
@@ -133,7 +131,6 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     /**
      * 查询当前用户与目标用户共同关注的人。
      */
-    @GlobalTransactional(rollbackFor = Exception.class)
     @Override
     public Result commonFollows(Long targetUserId) {
         Long userId = currentUserId();
@@ -174,19 +171,36 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
      * 关注关系变化时同步个人页上的关注数和粉丝数。
      */
     private void changeFollowCounts(Long userId, Long targetUserId, int delta) {
-        UserInfo mine = userFeignClient.getInfoById(userId).getData();
+        Result<UserInfo> mineResult = userFeignClient.getInfoById(userId);
+        requireRemoteServiceSuccess(mineResult);
+        UserInfo mine = mineResult.getData();
         if (mine == null) {
             mine = new UserInfo().setUserId(userId).setFollowee(0).setFans(0);
         }
         mine.setFollowee(Math.max(0, safeNumber(mine.getFollowee()) + delta));
-        userFeignClient.saveOrUpdate(mine);
+        requireRemoteServiceSuccess(userFeignClient.saveOrUpdate(mine));
 
-        UserInfo target = userFeignClient.getInfoById(targetUserId).getData();
+        Result<UserInfo> targetResult = userFeignClient.getInfoById(targetUserId);
+        requireRemoteServiceSuccess(targetResult);
+        UserInfo target = targetResult.getData();
         if (target == null) {
             target = new UserInfo().setUserId(targetUserId).setFollowee(0).setFans(0);
         }
         target.setFans(Math.max(0, safeNumber(target.getFans()) + delta));
-        userFeignClient.saveOrUpdate(target);
+        requireRemoteServiceSuccess(userFeignClient.saveOrUpdate(target));
+    }
+
+    /**
+     * Feign 的 fallback 不会自动抛异常，必须检查业务返回值并主动失败，
+     * 否则 @GlobalTransactional 会把降级结果误判为成功，无法触发回滚。
+     */
+    private void requireRemoteServiceSuccess(Result<?> result) {
+        if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+            String message = result == null || result.getErrorMsg() == null
+                    ? "用户服务更新失败，请稍后重试"
+                    : result.getErrorMsg();
+            throw new IllegalStateException(message);
+        }
     }
 
     /**

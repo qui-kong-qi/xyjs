@@ -93,7 +93,7 @@ logging:
 feign:
   sentinel:
     enabled: true # 启用 Sentinel 对 OpenFeign 的包装和熔断降级
-seata: # Seata 分布式事务（版本随 spring-cloud-starter-alibaba-seata 为 2.1.0）
+seata: # Seata 分布式事务（项目显式统一为 2.3.0）
   enabled: true # 开启 Seata，@GlobalTransactional 才会生效
   application-id: ${spring.application.name} # 与注册的服务名保持一致
   tx-service-group: default_tx_group # 事务分组，需与 vgroup-mapping 的 key 一致

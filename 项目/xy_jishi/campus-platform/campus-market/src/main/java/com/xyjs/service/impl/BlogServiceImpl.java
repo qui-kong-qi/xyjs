@@ -17,7 +17,6 @@ import com.xyjs.service.IFollowService;
 
 import com.xyjs.utils.SystemConstants;
 import com.xyjs.utils.UserHolder;
-import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,7 +59,6 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     @Resource
     private TransactionTemplate transactionTemplate;
 
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result queryHotBlog(Integer current) {
         // 根据用户查询
@@ -81,7 +79,6 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     /**
      * 查询指定店铺下的探店笔记。
      */
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result queryBlogsByShop(Long shopId, Integer current) {
         Page<Blog> page = query()
@@ -130,7 +127,6 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     }
 
     //查询点赞用户
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result queryBlogLikes(Long id) {
         //获取博客ID
@@ -242,7 +238,6 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     }
 
     //查询关注的用户博客
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result queryBlogOfFollow(Long lastId, Integer offset) {
         //获取登录id
@@ -288,7 +283,6 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     }
 
     //查询博客详情
-    @GlobalTransactional(rollbackFor = Exception.class)// 分布式事务
     @Override
     public Result queryBlogById(Long id) {
         Blog blog = this.getById(id);

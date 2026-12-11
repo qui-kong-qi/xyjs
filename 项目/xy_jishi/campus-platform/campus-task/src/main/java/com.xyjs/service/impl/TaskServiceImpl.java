@@ -20,7 +20,6 @@ import com.xyjs.utils.CacheClient;
 import com.xyjs.utils.RedisIdWorker;
 import com.xyjs.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.seata.spring.annotation.GlobalTransactional;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
