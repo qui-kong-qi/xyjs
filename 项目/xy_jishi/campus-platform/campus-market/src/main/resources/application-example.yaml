@@ -33,5 +33,5 @@ logging: # 日志配置
 
 xyjs: # 项目自定义配置
   # 图片上传目录；部署到其他机器时通过 XYJS_UPLOAD_DIR 覆盖。
-  upload-dir: ${XYJS_UPLOAD_DIR:D:/AiFile/JL_02/Xyjs/Xyjs_web/nginx-1.18.0/html/hmdp/imgs} # 图片上传根目录
+  upload-dir: ${XYJS_UPLOAD_DIR:D:/AiFile/JL_02/Xyjs/Xyjs_web/nginx-1.18.0/html/xyjs/imgs} # 图片上传根目录
   upload-max-files-per-user: ${XYJS_UPLOAD_MAX_FILES_PER_USER:200} # 每个用户最多保留的图片数量

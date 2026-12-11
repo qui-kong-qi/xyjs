@@ -1,17 +1,14 @@
 /*
- Navicat Premium Data Transfer
+ Schema dump
 
- Source Server         : local
- Source Server Type    : MySQL
- Source Server Version : 50622
- Source Host           : localhost:3306
- Source Schema         : hmdp
+ Schema             : xyjs_base
+ Engine             : MySQL 8.0
+ Character Set      : utf8mb4
 
- Target Server Type    : MySQL
- Target Server Version : 50622
- File Encoding         : 65001
-
- Date: 14/03/2022 21:38:11
+ 本文件是校园集市拆分前的单库结构基线，由 docker-compose 挂载为
+ docker-entrypoint-initdb.d/10-xyjs-base.sql，在 MySQL 容器首次初始化时导入
+ xyjs_base 库；随后 20-split.sql 按服务边界把表复制到 xy_user、xy_task、
+ xy_market 三个逻辑库。
 */
 
 SET NAMES utf8mb4;

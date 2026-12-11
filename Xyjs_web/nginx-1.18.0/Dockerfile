@@ -8,7 +8,7 @@ RUN rm -f /etc/nginx/conf.d/default.conf
 COPY conf/nginx.docker.conf /etc/nginx/nginx.conf
 
 # 复制全部前端静态资源。
-COPY html/hmdp /usr/share/nginx/html/hmdp
+COPY html/xyjs /usr/share/nginx/html/xyjs
 
 # 暴露前端访问端口。
 EXPOSE 8090

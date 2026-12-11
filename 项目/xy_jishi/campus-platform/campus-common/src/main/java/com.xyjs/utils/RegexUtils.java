@@ -3,7 +3,7 @@ package com.xyjs.utils;
 import cn.hutool.core.util.StrUtil;
 
 /**
- * @author 虎哥
+ * @author Xyjs
  */
 public class RegexUtils {
     /**

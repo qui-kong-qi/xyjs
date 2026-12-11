@@ -1,7 +1,7 @@
 package com.xyjs.utils;
 
 /**
- * @author 虎哥
+ * @author Xyjs
  */
 public abstract class RegexPatterns {
     /**

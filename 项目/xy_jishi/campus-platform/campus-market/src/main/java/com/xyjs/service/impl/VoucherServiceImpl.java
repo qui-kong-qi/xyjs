@@ -23,8 +23,7 @@ import static com.xyjs.utils.RedisConstants.SECKILL_STOCK_KEY;
  * 服务实现类
  * </p>
  *
- * @author 虎哥
- * @since 2021-12-22
+ * @author Xyjs
  */
 @Service
 public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher> implements IVoucherService {

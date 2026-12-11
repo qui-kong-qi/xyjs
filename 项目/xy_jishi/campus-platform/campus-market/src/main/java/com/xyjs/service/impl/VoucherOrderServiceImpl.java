@@ -45,8 +45,7 @@ import static com.xyjs.utils.RedisConstants.POST_VOUCHER_IDEMPOTENCY_KEY;
 /**
  * 秒杀订单服务：Lua 原子预校验并写入 Stream + 后台单线程消费落库。
  *
- * @author 虎哥
- * @since 2021-12-22
+ * @author Xyjs
  */
 @Slf4j
 @Service

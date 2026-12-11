@@ -19,8 +19,7 @@ import static com.xyjs.utils.RedisConstants.CACHE_SHOP_TTL;
  * 服务实现类
  * </p>
  *
- * @author 虎哥
- * @since 2021-12-22
+ * @author Xyjs
  */
 @Service
 public class ShopTypeServiceImpl extends ServiceImpl<ShopTypeMapper, ShopType> implements IShopTypeService {

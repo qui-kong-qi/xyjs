@@ -25,7 +25,7 @@ services:
     # 传入数据库密码和默认初始化数据库。
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
-      MYSQL_DATABASE: hmdp
+      MYSQL_DATABASE: xyjs_base
       TZ: Asia/Shanghai
     # 宿主机使用高位端口，避免与本机 MySQL 冲突。
     ports:
@@ -33,7 +33,7 @@ services:
     # 先加载原库结构和数据，再复制到三个业务库。
     volumes:
       - ./docker/mysql/init/00-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
-      - ./项目/xy_jishi/campus-platform/db/hmdp.sql:/docker-entrypoint-initdb.d/10-hmdp.sql:ro
+      - ./项目/xy_jishi/campus-platform/db/xyjs_base.sql:/docker-entrypoint-initdb.d/10-xyjs-base.sql:ro
       - ./docker/mysql/init/20-split.sql:/docker-entrypoint-initdb.d/20-split.sql:ro
       - xyjs-mysql-data:/var/lib/mysql
     # 通过 ping 判断数据库是否可接受连接。
@@ -242,7 +242,7 @@ services:
       - "9001:9001"
     # 与 Nginx 共享同一个图片目录。
     volumes:
-      - ./Xyjs_web/nginx-1.18.0/html/hmdp/imgs:/app/uploads
+      - ./Xyjs_web/nginx-1.18.0/html/xyjs/imgs:/app/uploads
     # 基础设施启动后再启动集市服务。
     depends_on:
       mysql:
@@ -300,7 +300,7 @@ services:
       - "8090:8090"
     # 与市场服务共享上传图片目录。
     volumes:
-      - ./Xyjs_web/nginx-1.18.0/html/hmdp/imgs:/usr/share/nginx/html/hmdp/imgs
+      - ./Xyjs_web/nginx-1.18.0/html/xyjs/imgs:/usr/share/nginx/html/xyjs/imgs
     # Gateway 启动后再启动前端。
     depends_on:
       gateway:
