@@ -41,7 +41,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static com.xyjs.utils.RedisConstants.POST_VOUCHER_IDEMPOTENCY_KEY;
-import static com.xyjs.utils.RedisConstants.SECKILL_STOCK_KEY;
 
 /**
  * 秒杀订单服务：Lua 原子预校验并写入 Stream + 后台单线程消费落库。
@@ -113,7 +112,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     }
 
     // 判断异常链中是否包含 NOGROUP（队列或消费者组被删除）
-    private boolean isNoGroupError(Throwable e) {
+    private static boolean isNoGroupError(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t.getMessage() != null && t.getMessage().contains("NOGROUP")) {
                 return true;
@@ -123,7 +122,7 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     }
 
     // 判断是否为连接工厂已停机（STOPPING/STOPPED）引发的异常：属停机竞态，直接退出线程
-    private boolean isConnectionFactoryStopped(Throwable e) {
+    private static boolean isConnectionFactoryStopped(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t instanceof IllegalStateException && t.getMessage() != null
                     && t.getMessage().contains("LettuceConnectionFactory is STOP")) {
@@ -361,23 +360,31 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             log.error("用户已经下单");
             return; // 已下单直接结束
         }
-        // 2. 扣库存：乐观锁 stock>0 才扣，防超卖
+       // 2. 保存订单（唯一键冲突时幂等忽略，避免卡死 Pending List）
+        try {
+                save(voucherOrder);
+        } catch (DuplicateKeyException e) {
+            VoucherOrder exist = voucherOrderMapper.selectOne(new QueryWrapper<VoucherOrder>()
+                                .eq("user_id", userId)
+                                .eq("voucher_id", voucherOrder.getVoucherId()));
+
+            if (exist == null) {
+                // 不是同一笔订单的冲突（比如幂等键撞了）→ 不能吞：抛异常回滚 + 不 ACK 重试
+                throw e;
+            }
+            log.warn("重复订单，幂等忽略，orderId={}", exist.getId());
+            return; // 还没扣库存，外层 ACK 是干净的
+        }
+        // 3. 扣库存：乐观锁 stock>0 才扣，防超卖
         boolean success = seckillVoucherService.update()
                 .setSql("stock = stock - 1")
-                .eq("voucher_id", voucherOrder.getVoucherId()).gt("stock", 0)
+                .eq("voucher_id", voucherOrder.getVoucherId())
+                .gt("stock", 0)
                 .update();
         if (!success) {
-            log.error("库存不足");
-            return; // 扣减失败结束，不能生成订单
+            throw new IllegalStateException("扣减库存失败，voucherId=" + voucherOrder.getVoucherId());
         }
-        // 3. 保存订单（唯一键冲突时幂等忽略，避免卡死 Pending List）
-        try {
-            save(voucherOrder);
-        } catch (DuplicateKeyException e) {
-            log.warn("秒杀订单幂等键已存在，跳过重复落库，orderId={}", voucherOrder.getId());
-        }
-    }
-
+  }
 }
 //java判断用户是否已经下单
     /*@Override

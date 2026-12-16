@@ -1,0 +1,3 @@
+plugins = { "boomcactus.translation" = { engine = "microsoft", microsoftRegion = "", sourceLang = "zh-CN" } }
+[languages.java.maven]
+home = "D:/develop/apache-maven-3.9.16"
